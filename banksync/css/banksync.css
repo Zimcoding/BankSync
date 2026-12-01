@@ -1,0 +1,5 @@
+/* BankSync module styles */
+.banksync-verified { color: #2e7d32; }
+.banksync-suggested { color: #b26a00; }
+.banksync-discrepancy { color: #c62828; }
+.banksync-transfer { color: #1565c0; }
