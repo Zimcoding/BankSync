@@ -1,11 +1,13 @@
 # BankSync — Dolibarr bank statement reconciliation module
 
 BankSync is a Dolibarr custom module that imports external bank statements
-(CSV/TSV, e.g. Belgian KBC/Belfius exports like `example.csv`), matches them
-against **open invoices**, **recorded payments** and **bank movements**,
-detects **internal transfers** via a keyword library ("Transfer Library") and
-lets you verify everything from one dashboard with a one-click **Update
-Payment** action.
+(CSV/TSV, e.g. Belgian KBC/Belfius exports), matches them against **open
+invoices**, **recorded payments** and **bank movements**, detects **internal
+transfers** via a keyword library ("Transfer Library") and lets you verify
+everything from one dashboard with a one-click **Update Payment** action.
+
+The repository root **is** the module directory — this whole repository is
+meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
 
 ## Requirements
 
@@ -15,11 +17,13 @@ Payment** action.
 
 ## Installation
 
-1. Copy the `banksync` folder to your Dolibarr custom directory:
+1. Place this repository in your Dolibarr custom directory:
 
    ```
-   cp -r banksync /path/to/dolibarr/htdocs/custom/banksync
+   git clone https://github.com/Zimcoding/BankSync /path/to/dolibarr/htdocs/custom/banksync
    ```
+
+   (or copy the contents of this repo to `/path/to/dolibarr/htdocs/custom/banksync`)
 
 2. Log in as admin → **Home > Setup > Modules/Applications** → find
    **BankSync** in the *Financial* family → **Enable**.
@@ -38,11 +42,12 @@ Payment** action.
 
 ## Usage
 
-1. **Import**: Banks > BankSync > *New import*. Upload the CSV/TSV file.
-   BankSync auto-detects the delimiter (tab, `;`, `,`, `|`) and pre-maps the
-   columns (Dutch/German/French/English header names recognized — the bundled
-   `example.csv` maps automatically). Adjust the mapping, choose the target
-   bank account and click **Import and analyze**.
+1. **Import**: Banks > BankSync > *New import*. Upload the CSV/TSV file
+   exported by your bank. BankSync auto-detects the delimiter (tab, `;`,
+   `,`, `|`) and pre-maps the columns (Dutch/German/French/English header
+   names recognized — e.g. a Belgian KBC export with *Uitvoeringsdatum*,
+   *Mededeling*, *Bedrag*, *Tegenpartij naam* maps automatically). Adjust the
+   mapping, choose the target bank account and click **Import and analyze**.
 2. **Analyze**: every line is classified automatically:
    - `Verified` — matches an existing bank movement, payment or invoice
    - `Suggested` — probable match, needs confirmation
@@ -59,27 +64,21 @@ Payment** action.
    - Check the *Payments not on statement* tab for Dolibarr payments missing
      from the statement (orphans).
 
-## Testing with example.csv
-
-`example.csv` in the repository root is a real-shaped Belgian TSV export
-(`Uitvoeringsdatum`, `Mededeling`, `Bedrag`, …). Upload it as-is: the mapping
-step will show the auto-detected columns; just pick the bank account.
-
 ## Structure
 
 ```
-banksync/
-├── admin/setup.php              Configuration page
+/                           module directory (htdocs/custom/banksync)
+├── admin/setup.php         Configuration page
 ├── class/banksyncparser.class.php   CSV/TSV parsing, mapping, dedup hashes
 ├── class/banksyncmatcher.class.php  Matching engine + orphan detection
 ├── core/modules/modBankSync.class.php  Module descriptor
 ├── css/banksync.css
-├── import.php                   Upload + column mapping wizard
-├── index.php                    List of imports
-├── dashboard.php                Sync dashboard (verify / update / ignore)
-├── img/                         Module icons
-├── langs/                       en_US, nl_NL, de_DE, fr_FR
-└── sql/                         Table definitions (also auto-created at activation)
+├── import.php              Upload + column mapping wizard
+├── index.php               List of imports
+├── dashboard.php           Sync dashboard (verify / update / ignore)
+├── img/                    Module icons
+├── langs/                  en_US, nl_NL, de_DE, fr_FR
+└── sql/                    Table definitions (also auto-created at activation)
 ```
 
 ## License
