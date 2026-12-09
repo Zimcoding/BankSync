@@ -13,7 +13,7 @@
  * \brief   BankSync configuration: Transfer Library keywords, tolerances, default account.
  */
 
-require_once __DIR__.'/../../../../main.inc.php';
+require_once __DIR__.'/../../../main.inc.php';
 
 require_once __DIR__.'/../lib/banksync.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';

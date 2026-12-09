@@ -14,7 +14,7 @@
  *          review transfers and orphan payments.
  */
 
-require_once __DIR__.'/../../../main.inc.php';
+require_once __DIR__.'/../../main.inc.php';
 
 require_once __DIR__.'/class/banksyncmatcher.class.php';
 require_once __DIR__.'/lib/banksync.lib.php';
