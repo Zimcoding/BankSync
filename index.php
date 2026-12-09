@@ -53,7 +53,7 @@ if ($resql) {
 	while ($obj = $db->fetch_object($resql)) {
 		$found = true;
 		print '<tr class="oddeven">';
-		print '<td><a href="'./dashboard.php?id='.$obj->rowid.'">'.dol_escape_htmltag($obj->ref).'</a></td>';
+		print '<td><a href="./dashboard.php?id='.$obj->rowid.'">'.dol_escape_htmltag($obj->ref).'</a></td>';
 		print '<td>'.dol_print_date($db->jdate($obj->date_import), 'dayhour').'</td>';
 		print '<td>'.dol_escape_htmltag($obj->filename).'</td>';
 		print '<td class="right">'.$obj->nb_lines.'</td>';
@@ -73,7 +73,7 @@ print '</table>';
 print '</div>';
 
 if ($user->rights->banksync->import->write) {
-	print '<div class="tabsAction"><a class="butAction" href="'./import.php?token='.newToken().'">'.$langs->trans("BankSyncNewImport").'</a></div>';
+	print '<div class="tabsAction"><a class="butAction" href="./import.php?token='.newToken().'">'.$langs->trans("BankSyncNewImport").'</a></div>';
 }
 
 llxFooter();
