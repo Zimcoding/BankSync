@@ -170,7 +170,7 @@ if ($action == 'analyze') {
 					setEventMessages($langs->trans("BankSyncImportDone", $stored['inserted'], $stored['duplicates']), null, 'mesgs');
 					$stats = $matcher->stats;
 					setEventMessages($langs->trans("BankSyncImportSummary", $stats['verified'], $stats['suggested'], $stats['discrepancy'], $stats['transfer']), null, 'mesgs');
-					header('Location: '.dol_buildpath('/custom/banksync/index.php', 1).'?token='.newToken());
+					header('Location: './index.php?token='.newToken());
 					exit;
 				} else {
 					$db->rollback();

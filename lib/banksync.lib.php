@@ -27,7 +27,7 @@ function banksyncAdminPrepareHead()
 	$h = 0;
 	$head = array();
 
-	$head[$h][0] = dol_buildpath('/custom/banksync/admin/setup.php', 1);
+	$head[$h][0] = './admin/setup.php';
 	$head[$h][1] = $langs->trans("Settings");
 	$head[$h][2] = 'settings';
 	$h++;
@@ -48,7 +48,7 @@ function banksyncImportPrepareHead($import)
 	$h = 0;
 	$head = array();
 
-	$head[$h][0] = dol_buildpath('/custom/banksync/import.php', 1);
+	$head[$h][0] = './import.php';
 	$head[$h][1] = $langs->trans("BankSyncUpload");
 	$head[$h][2] = 'upload';
 	$h++;
@@ -83,7 +83,7 @@ function banksyncDashboardPrepareHead($import)
 	);
 
 	foreach ($tabs as $key => $info) {
-		$head[$h][0] = dol_buildpath('/custom/banksync/dashboard.php', 1).'?id='.$import->rowid.'&tab='.$key;
+		$head[$h][0] = './dashboard.php?id='.$import->rowid.'&tab='.$key;
 		$head[$h][1] = $langs->trans($info[0]).(is_numeric($info[1]) && $info[1] !== '' ? ' <span class="badge">'.$info[1].'</span>' : '');
 		$head[$h][2] = $key;
 		$h++;
