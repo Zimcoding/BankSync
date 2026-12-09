@@ -79,3 +79,6 @@ BankSyncErrorNoInvoiceSelected=Select an invoice first.
 BankSyncErrorNoAccountSelected=Select a target bank account first.
 Status=Status
 Settings=Settings
+BankSyncErrorTempDirFailed=Cannot create or write to the temporary directory %s. Check the permissions of the Dolibarr documents directory.
+BankSyncErrorNoLinesDetail=Detected header row: %s. Check below that the Date and Amount columns point to the right columns.
+BankSyncImportSummary=Match results: %s verified, %s suggested, %s discrepancies, %s transfers.

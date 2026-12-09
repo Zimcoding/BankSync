@@ -79,3 +79,6 @@ BankSyncErrorNoInvoiceSelected=Choisissez d'abord une facture.
 BankSyncErrorNoAccountSelected=Choisissez d'abord un compte bancaire cible.
 Status=Statut
 Settings=Paramètres
+BankSyncErrorTempDirFailed=Impossible de créer ou d'écrire dans le répertoire temporaire %s. Vérifiez les droits du répertoire documents de Dolibarr.
+BankSyncErrorNoLinesDetail=Ligne d'en-tête détectée : %s. Vérifiez ci-dessous que les colonnes Date et Montant pointent vers les bonnes colonnes.
+BankSyncImportSummary=Résultat du rapprochement : %s vérifiés, %s suggestions, %s écarts, %s virements.
