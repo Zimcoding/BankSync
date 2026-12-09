@@ -90,6 +90,23 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 		$errors[] = $langs->trans("BankSyncErrorNoAccountSelected");
 	}
 
+	// Resolve the payment mode (code of llx_c_paiement, e.g. VIR). Without it
+	// Account::addline() aborts with 'OperNotDefined' and fk_paiement stays 0.
+	$paymentMode = trim((string) getDolGlobalString('BANKSYNC_PAYMENT_MODE', 'VIR'));
+	if ($paymentMode == '') {
+		$paymentMode = 'VIR';
+	}
+	$paymentModeId = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
+	if ($paymentModeId <= 0 && $paymentMode != 'VIR') {
+		// Fall back to the default bank transfer code if the configured code is unknown.
+		$paymentMode = 'VIR';
+		$paymentModeId = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
+	}
+	if ($paymentModeId <= 0) {
+		$error++;
+		$errors[] = $langs->trans("BankSyncErrorPaymentModeNotFound", $paymentMode);
+	}
+
 	if (!$error) {
 		$db->begin();
 
@@ -105,6 +122,7 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 			require_once DOL_DOCUMENT_ROOT.'/compta/paiement/class/paiement.class.php';
 			$paymentOk = false;
 			$paymentId = 0;
+			$invoicePaid = false;
 
 			if ($invoiceType == 'customer') {
 				require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
@@ -119,6 +137,8 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 					$paiement->amounts = array($invoiceId => $amount);
 					$paiement->multicurrency_amounts = array();
 					$paiement->num_payment = '';
+					$paiement->paiementcode = $paymentMode;
+					$paiement->paiementid = $paymentModeId;
 					$paiement->note = '[BankSync] '.dol_trunc($line->counterparty_name.' '.$line->description, 80);
 
 					$paymentId = $paiement->create($user, 0);
@@ -145,6 +165,8 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 							if ($facture->set_paid($user) < 0) {
 								$error++;
 								$errors[] = $langs->trans("BankSyncErrorSetPaidFailed").': '.$facture->error;
+							} else {
+								$invoicePaid = true;
 							}
 						}
 					}
@@ -162,6 +184,8 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 					$paiement->datepaye = $db->jdate($line->date_op);
 					$paiement->amounts = array($invoiceId => $amount);
 					$paiement->num_payment = '';
+					$paiement->paiementcode = $paymentMode;
+					$paiement->paiementid = $paymentModeId;
 					$paiement->note = '[BankSync] '.dol_trunc($line->counterparty_name.' '.$line->description, 80);
 
 					$paymentId = $paiement->create($user, 0);
@@ -188,6 +212,8 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 							if ($facture->set_paid($user) < 0) {
 								$error++;
 								$errors[] = $langs->trans("BankSyncErrorSetPaidFailed").': '.$facture->error;
+							} else {
+								$invoicePaid = true;
 							}
 						}
 					}
@@ -215,7 +241,14 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 				$db->query($sql);
 
 				$db->commit();
-				setEventMessages($langs->trans("BankSyncPaymentCreated", $paymentId), null, 'mesgs');
+				$accountLabel = isset($accounts[$accountId]) ? $accounts[$accountId] : (string) $accountId;
+				// PaiementFourn::create() does not set ->ref, fall back to the payment id.
+				$paymentRef = !empty($paiement->ref) ? $paiement->ref : (string) $paymentId;
+				$msg = $langs->trans("BankSyncPaymentCreated", $paymentRef, $facture->ref, price($amount, 0, '', 1, -1, -1, $conf->currency), $accountLabel);
+				if (!empty($invoicePaid)) {
+					$msg .= ' '.$langs->trans("BankSyncInvoiceMarkedPaid", $facture->ref);
+				}
+				setEventMessages($msg, null, 'mesgs');
 			} else {
 				$db->rollback();
 			}
@@ -245,7 +278,11 @@ if ($action == 'confirmsuggested' && $user->rights->banksync->import->write) {
 	$lineId = GETPOST('lineid', 'int');
 	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'verified' WHERE rowid = ".((int) $lineId)." AND entity = ".((int) $conf->entity)." AND status = 'suggested'";
 	if ($db->query($sql)) {
-		setEventMessages($langs->trans("BankSyncMatchConfirmed"), null, 'mesgs');
+		if ($tab == 'transfer') {
+			setEventMessages($langs->trans("BankSyncTransferVerified"), null, 'mesgs');
+		} else {
+			setEventMessages($langs->trans("BankSyncMatchConfirmed"), null, 'mesgs');
+		}
 	} else {
 		setEventMessages(null, array($db->lasterror()), 'errors');
 	}
@@ -286,6 +323,9 @@ print '<tr><td>'.$langs->trans("BankSyncBankAccount").'</td><td>'.(isset($accoun
 print '<tr><td>'.$langs->trans("BankSyncNbLines").'</td><td>'.$import->nb_lines.'</td></tr>';
 print '</table>';
 print dol_get_fiche_end();
+
+// Explain what the dashboard actions do so the buttons are not a black box.
+print '<div class="wordbreak info">'.img_picto('', 'info').' '.$langs->trans("BankSyncDashboardHelp").'</div>';
 
 if ($error && !empty($errors)) {
 	setEventMessages(null, $errors, 'errors');
@@ -349,11 +389,11 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 			print '<input type="hidden" name="invoiceid" value="'.$line->match_id.'">';
 			print '<input type="hidden" name="invtype" value="'.$invType.'">';
 			print '<input type="hidden" name="accountid" value="'.$import->fk_bank_account.'">';
-			print '<input type="submit" class="button" value="'.$langs->trans("BankSyncUpdatePayment").'">';
+			print '<input type="submit" class="button" value="'.$langs->trans("BankSyncUpdatePayment").'" title="'.dol_escape_htmltag($langs->trans("BankSyncUpdatePaymentHelp")).'">';
 			print '</form> ';
 		}
 		if ($mode == 'suggested') {
-			print '<a class="butAction smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=suggested&action=confirmsuggested&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncConfirmOnly").'</a> ';
+			print '<a class="butAction smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=suggested&action=confirmsuggested&lineid='.$line->rowid.'&token='.newToken().'" title="'.dol_escape_htmltag($langs->trans("BankSyncConfirmOnlyHelp")).'">'.$langs->trans("BankSyncConfirmOnly").'</a> ';
 			print '<a class="butActionDelete smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=suggested&action=ignore&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncIgnore").'</a>';
 		}
 	} elseif ($mode == 'discrepancy') {
@@ -368,7 +408,7 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 		print '<option value="">-- '.$langs->trans("BankSyncSelectInvoice").' --</option>';
 		print implode('', $invoiceOptions);
 		print '</select> ';
-		print '<input type="submit" class="button smallpaddingimp" value="'.$langs->trans("BankSyncUpdatePayment").'">';
+		print '<input type="submit" class="button smallpaddingimp" value="'.$langs->trans("BankSyncUpdatePayment").'" title="'.dol_escape_htmltag($langs->trans("BankSyncUpdatePaymentHelp")).'">';
 		print '</form> ';
 		print '<a class="butActionDelete smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=discrepancy&action=ignore&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncIgnoreFee").'</a>';
 	} elseif ($mode == 'transfer') {

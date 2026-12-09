@@ -52,8 +52,13 @@ BankSyncDeleteImport=Delete import
 BankSyncConfirmDeleteImport=Delete this import and all its lines?
 BankSyncImportDeleted=Import deleted.
 BankSyncLineIgnored=Line ignored.
-BankSyncMatchConfirmed=Match confirmed.
-BankSyncPaymentCreated=Payment %s created and linked to the bank account.
+BankSyncMatchConfirmed=Match confirmed and moved to the Verified tab. No payment was created — use "Update Payment" to create one.
+BankSyncTransferVerified=Transfer verified: line moved to the Verified tab.
+BankSyncPaymentCreated=Payment %s created for invoice %s (amount %s) and linked to bank account "%s".
+BankSyncInvoiceMarkedPaid=Invoice %s has been marked as paid.
+BankSyncUpdatePaymentHelp=Creates a Dolibarr payment for the matched invoice, records it on the selected bank account and, when the invoice is fully covered, sets it to paid.
+BankSyncConfirmOnlyHelp=Only marks this line as verified. No payment is created and the invoice is not changed.
+BankSyncDashboardHelp=Suggested = BankSync thinks this line matches an invoice/payment (check and confirm). Update Payment = creates the Dolibarr payment, records it on the bank account and marks the invoice paid when fully covered. Confirm match = only marks the line as verified, without creating a payment. Ignore = excludes the line (e.g. a bank fee). Transfers = money moved between your own accounts.
 BankSyncOrphanReason=Status
 BankSyncOrphanExplanation=This Dolibarr payment has no counterpart in the imported statement.
 BankSyncNoOrphans=All recorded payments appear on the statement.
@@ -77,6 +82,9 @@ BankSyncErrorBankLinkFailed=Linking the payment to the bank account failed
 BankSyncErrorSetPaidFailed=Marking the invoice as paid failed
 BankSyncErrorNoInvoiceSelected=Select an invoice first.
 BankSyncErrorNoAccountSelected=Select a target bank account first.
+BankSyncErrorPaymentModeNotFound=Payment mode code "%s" was not found in Dolibarr (Setup > Payment types). No payment was created.
+BankSyncPaymentMode=Payment mode for created payments
+BankSyncPaymentModeHelp=Code of the payment type used when BankSync creates a payment (VIR = bank transfer, CHQ = check, CB = card, ...).
 Status=Status
 Settings=Settings
 BankSyncErrorTempDirFailed=Cannot create or write to the temporary directory %s. Check the permissions of the Dolibarr documents directory.

@@ -52,8 +52,13 @@ BankSyncDeleteImport=Import verwijderen
 BankSyncConfirmDeleteImport=Deze import en alle bijhorende regels verwijderen?
 BankSyncImportDeleted=Import verwijderd.
 BankSyncLineIgnored=Regel genegeerd.
-BankSyncMatchConfirmed=Match bevestigd.
-BankSyncPaymentCreated=Betaling %s aangemaakt en gekoppeld aan de bankrekening.
+BankSyncMatchConfirmed=Match bevestigd en verplaatst naar het tabblad Geverifieerd. Er is géén betaling aangemaakt — gebruik "Betaling bijwerken" om er een aan te maken.
+BankSyncTransferVerified=Overschrijving geverifieerd: regel verplaatst naar het tabblad Geverifieerd.
+BankSyncPaymentCreated=Betaling %s aangemaakt voor factuur %s (bedrag %s) en gekoppeld aan bankrekening "%s".
+BankSyncInvoiceMarkedPaid=Factuur %s is gemarkeerd als betaald.
+BankSyncUpdatePaymentHelp=Maakt een Dolibarr-betaling aan voor de gematchte factuur, boekt deze op de gekozen bankrekening en zet de factuur op betaald wanneer deze volledig gedekt is.
+BankSyncConfirmOnlyHelp=Markeert deze regel alleen als geverifieerd. Er wordt geen betaling aangemaakt en de factuur wordt niet gewijzigd.
+BankSyncDashboardHelp=Mogelijk = BankSync denkt dat deze regel bij een factuur/betaling hoort (controleer en bevestig). Betaling bijwerken = maakt de Dolibarr-betaling aan, boekt deze op de bankrekening en zet de factuur op betaald indien volledig gedekt. Match bevestigen = markeert de regel alleen als geverifieerd, zonder betaling. Negeren = sluit de regel uit (bijv. bankkosten). Overschrijvingen = geld tussen uw eigen rekeningen.
 BankSyncOrphanReason=Status
 BankSyncOrphanExplanation=Deze Dolibarr-betaling heeft geen tegenhanger op het geïmporteerde uittreksel.
 BankSyncNoOrphans=Alle geregistreerde betalingen staan op het uittreksel.
@@ -76,6 +81,9 @@ BankSyncErrorPaymentFailed=Aanmaken van de betaling is mislukt
 BankSyncErrorBankLinkFailed=Koppelen van de betaling aan de bankrekening is mislukt
 BankSyncErrorSetPaidFailed=Factuur als betaald markeren is mislukt
 BankSyncErrorNoInvoiceSelected=Kies eerst een factuur.
+BankSyncErrorPaymentModeNotFound=Betaalwijze-code "%s" is niet gevonden in Dolibarr (Instellingen > Betaalwijzen). Er is geen betaling aangemaakt.
+BankSyncPaymentMode=Betaalwijze voor aangemaakte betalingen
+BankSyncPaymentModeHelp=Code van de betaalwijze die BankSync gebruikt bij het aanmaken van een betaling (VIR = overschrijving, CHQ = cheque, CB = kaart, ...).
 BankSyncErrorNoAccountSelected=Kies eerst een doelbankrekening.
 Status=Status
 Settings=Instellingen

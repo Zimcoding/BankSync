@@ -33,10 +33,12 @@ if ($action == 'save' && $user->admin) {
 	$keywords = GETPOST('BANKSYNC_TRANSFER_KEYWORDS', 'alpha');
 	$tolerance = GETPOST('BANKSYNC_DATE_TOLERANCE', 'int');
 	$defaultAccount = GETPOST('BANKSYNC_DEFAULT_ACCOUNT', 'int');
+	$paymentMode = strtoupper(trim(GETPOST('BANKSYNC_PAYMENT_MODE', 'alpha')));
 
 	dolibarr_set_const($db, 'BANKSYNC_TRANSFER_KEYWORDS', $keywords, 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'BANKSYNC_DATE_TOLERANCE', ($tolerance > 0 ? $tolerance : 3), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'BANKSYNC_DEFAULT_ACCOUNT', $defaultAccount, 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'BANKSYNC_PAYMENT_MODE', ($paymentMode != '' ? $paymentMode : 'VIR'), 'chaine', 0, '', $conf->entity);
 
 	setEventMessages($langs->trans("SetupSaved"), null, 'mesgs');
 	header('Location: '.$_SERVER['PHP_SELF'].'?token='.newToken());
@@ -80,6 +82,11 @@ print '</td></tr>';
 
 print '<tr class="oddeven"><td>'.$langs->trans("BankSyncDefaultAccount").'</td><td>';
 print $form->selectarray('BANKSYNC_DEFAULT_ACCOUNT', $accounts, !empty($conf->global->BANKSYNC_DEFAULT_ACCOUNT) ? $conf->global->BANKSYNC_DEFAULT_ACCOUNT : '', 1, 0, 0, '', 0, 0, 0, '', 'minwidth300');
+print '</td></tr>';
+
+print '<tr class="oddeven"><td>'.$langs->trans("BankSyncPaymentMode").'</td><td>';
+print '<input type="text" class="flat maxwidth100" name="BANKSYNC_PAYMENT_MODE" value="'.dol_escape_htmltag(!empty($conf->global->BANKSYNC_PAYMENT_MODE) ? $conf->global->BANKSYNC_PAYMENT_MODE : 'VIR').'"> ';
+print '<span class="opacity70">'.$langs->trans("BankSyncPaymentModeHelp").'</span>';
 print '</td></tr>';
 
 print '</table>';

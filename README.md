@@ -42,6 +42,10 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
    - **Transfer Library keywords** (default: `Wero, SumUp, Storting`)
    - **Date tolerance** in days for automatic matching (default: 3)
    - **Default bank account** used for the "Update Payment" action
+   - **Payment mode for created payments** (default: `VIR` = bank transfer;
+     other codes such as `CHQ`, `CB`, `LIQ` — must exist under
+     *Setup > Payment types*, otherwise the payment is not created and a clear
+     error is shown)
 
 ## Usage
 
@@ -71,7 +75,15 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      it to the invoice and mark the invoice **paid** (when the remaining
      amount is covered).
    - Review *Suggested* and click **Update Payment** to create the payment and
-     link it to the invoice (wrapped in a DB transaction).
+     link it to the invoice (wrapped in a DB transaction). Hover a button for
+     a tooltip; an info block on top of the dashboard explains every action.
+   - **Update Payment** = creates the Dolibarr payment (with the configured
+     payment mode), records it on the selected bank account, links it to the
+     invoice and marks the invoice **paid** when fully covered. A success
+     message shows the payment ref, invoice ref, amount, bank account and
+     whether the invoice was set to paid.
+   - **Confirm match** = only moves the line to *Verified*; no payment is
+     created and the invoice is not changed.
    - Resolve *Discrepancies* by picking the invoice manually, or mark them as
      bank fees.
    - Check the *Payments not on statement* tab for Dolibarr payments missing

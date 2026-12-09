@@ -46,7 +46,7 @@ class modBankSync extends DolibarrModules
 		$this->editor_name = 'Zimcoding';
 		$this->editor_url = 'https://github.com/Zimcoding';
 
-		$this->version = '1.2.0';
+		$this->version = '1.3.0';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'banksync@banksync';
@@ -79,6 +79,7 @@ class modBankSync extends DolibarrModules
 			1 => array('BANKSYNC_TRANSFER_KEYWORDS', 'chaine', 'Wero, SumUp, Storting', 'Keywords identifying internal transfers', 0, 'current'),
 			2 => array('BANKSYNC_DATE_TOLERANCE', 'chaine', '3', 'Days of tolerance when matching dates', 0, 'current'),
 			3 => array('BANKSYNC_DEFAULT_ACCOUNT', 'chaine', '', 'Default Dolibarr bank account for new payments', 0, 'current'),
+			4 => array('BANKSYNC_PAYMENT_MODE', 'chaine', 'VIR', 'Payment mode code used for payments created by BankSync (VIR, CHQ, CB, ...)', 0, 'current'),
 		);
 
 		if (!isset($conf->banksync) || !isset($conf->banksync->enabled)) {

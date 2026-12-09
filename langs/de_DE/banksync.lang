@@ -52,8 +52,13 @@ BankSyncDeleteImport=Import löschen
 BankSyncConfirmDeleteImport=Diesen Import und alle Zeilen löschen?
 BankSyncImportDeleted=Import gelöscht.
 BankSyncLineIgnored=Zeile ignoriert.
-BankSyncMatchConfirmed=Übereinstimmung bestätigt.
-BankSyncPaymentCreated=Zahlung %s erstellt und mit dem Bankkonto verknüpft.
+BankSyncMatchConfirmed=Übereinstimmung bestätigt und in den Tab Verifiziert verschoben. Es wurde keine Zahlung erstellt — verwenden Sie "Zahlung aktualisieren", um eine zu erstellen.
+BankSyncTransferVerified=Überweisung verifiziert: Zeile in den Tab Verifiziert verschoben.
+BankSyncPaymentCreated=Zahlung %s für Rechnung %s (Betrag %s) erstellt und mit Bankkonto "%s" verknüpft.
+BankSyncInvoiceMarkedPaid=Rechnung %s wurde als bezahlt markiert.
+BankSyncUpdatePaymentHelp=Erstellt eine Dolibarr-Zahlung für die zugeordnete Rechnung, bucht sie auf dem gewählten Bankkonto und setzt die Rechnung auf bezahlt, wenn sie vollständig gedeckt ist.
+BankSyncConfirmOnlyHelp=Markiert diese Zeile nur als verifiziert. Es wird keine Zahlung erstellt und die Rechnung nicht geändert.
+BankSyncDashboardHelp=Vorgeschlagen = BankSync hält diese Zeile für eine Übereinstimmung mit Rechnung/Zahlung (prüfen und bestätigen). Zahlung aktualisieren = erstellt die Dolibarr-Zahlung, bucht sie auf dem Bankkonto und setzt die Rechnung bei voller Deckung auf bezahlt. Übereinstimmung bestätigen = markiert die Zeile nur als verifiziert, ohne Zahlung. Ignorieren = schließt die Zeile aus (z. B. Bankgebühren). Überweisungen = Geld zwischen eigenen Konten.
 BankSyncOrphanReason=Status
 BankSyncOrphanExplanation=Diese Dolibarr-Zahlung hat keine Entsprechung im importierten Auszug.
 BankSyncNoOrphans=Alle erfassten Zahlungen erscheinen im Auszug.
@@ -76,6 +81,9 @@ BankSyncErrorPaymentFailed=Erstellen der Zahlung fehlgeschlagen
 BankSyncErrorBankLinkFailed=Verknüpfen der Zahlung mit dem Bankkonto fehlgeschlagen
 BankSyncErrorSetPaidFailed=Rechnung als bezahlt markieren fehlgeschlagen
 BankSyncErrorNoInvoiceSelected=Bitte zuerst eine Rechnung wählen.
+BankSyncErrorPaymentModeNotFound=Zahlungsartcode "%s" wurde in Dolibarr nicht gefunden (Einstellungen > Zahlungsarten). Es wurde keine Zahlung erstellt.
+BankSyncPaymentMode=Zahlungsart für erstellte Zahlungen
+BankSyncPaymentModeHelp=Code der Zahlungsart, die BankSync beim Erstellen einer Zahlung verwendet (VIR = Überweisung, CHQ = Scheck, CB = Karte, ...).
 BankSyncErrorNoAccountSelected=Bitte zuerst ein Zielbankkonto wählen.
 Status=Status
 Settings=Einstellungen

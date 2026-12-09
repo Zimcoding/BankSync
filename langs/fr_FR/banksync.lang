@@ -52,8 +52,13 @@ BankSyncDeleteImport=Supprimer l'import
 BankSyncConfirmDeleteImport=Supprimer cet import et toutes ses lignes ?
 BankSyncImportDeleted=Import supprimé.
 BankSyncLineIgnored=Ligne ignorée.
-BankSyncMatchConfirmed=Correspondance confirmée.
-BankSyncPaymentCreated=Paiement %s créé et lié au compte bancaire.
+BankSyncMatchConfirmed=Correspondance confirmée et déplacée dans l'onglet Vérifiés. Aucun paiement n'a été créé — utilisez « Mettre à jour le paiement » pour en créer un.
+BankSyncTransferVerified=Virement vérifié : ligne déplacée dans l'onglet Vérifiés.
+BankSyncPaymentCreated=Paiement %s créé pour la facture %s (montant %s) et lié au compte bancaire « %s ».
+BankSyncInvoiceMarkedPaid=La facture %s a été marquée comme payée.
+BankSyncUpdatePaymentHelp=Crée un paiement Dolibarr pour la facture correspondante, l'enregistre sur le compte bancaire choisi et marque la facture payée lorsqu'elle est entièrement couverte.
+BankSyncConfirmOnlyHelp=Marque uniquement cette ligne comme vérifiée. Aucun paiement n'est créé et la facture n'est pas modifiée.
+BankSyncDashboardHelp=Suggéré = BankSync pense que cette ligne correspond à une facture/paiement (à vérifier et confirmer). Mettre à jour le paiement = crée le paiement Dolibarr, l'enregistre sur le compte bancaire et marque la facture payée si elle est entièrement couverte. Confirmer la correspondance = marque seulement la ligne comme vérifiée, sans créer de paiement. Ignorer = exclut la ligne (ex. frais bancaires). Virements = argent entre vos propres comptes.
 BankSyncOrphanReason=Statut
 BankSyncOrphanExplanation=Ce paiement Dolibarr n'a pas de contrepartie dans le relevé importé.
 BankSyncNoOrphans=Tous les paiements enregistrés figurent sur le relevé.
@@ -76,6 +81,9 @@ BankSyncErrorPaymentFailed=Échec de la création du paiement
 BankSyncErrorBankLinkFailed=Échec de la liaison du paiement au compte bancaire
 BankSyncErrorSetPaidFailed=Échec du marquage de la facture comme payée
 BankSyncErrorNoInvoiceSelected=Choisissez d'abord une facture.
+BankSyncErrorPaymentModeNotFound=Le code mode de paiement « %s » est introuvable dans Dolibarr (Configuration > Modes de paiement). Aucun paiement n'a été créé.
+BankSyncPaymentMode=Mode de paiement des paiements créés
+BankSyncPaymentModeHelp=Code du type de paiement utilisé par BankSync lors de la création d'un paiement (VIR = virement, CHQ = chèque, CB = carte, ...).
 BankSyncErrorNoAccountSelected=Choisissez d'abord un compte bancaire cible.
 Status=Statut
 Settings=Paramètres
