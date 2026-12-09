@@ -65,7 +65,11 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
    - Duplicate lines (same date, amount, counterparty, description) are
      skipped by hash, so a file can be re-imported safely.
 3. **Verify**: open the **Sync dashboard**:
-   - Ignore *Verified* lines (read-only).
+   - *Verified* lines that match an existing **bank movement or payment** need
+     no action. Verified lines that match an **open invoice** have no payment
+     in Dolibarr yet — click **Update Payment** to create the payment, link
+     it to the invoice and mark the invoice **paid** (when the remaining
+     amount is covered).
    - Review *Suggested* and click **Update Payment** to create the payment and
      link it to the invoice (wrapped in a DB transaction).
    - Resolve *Discrepancies* by picking the invoice manually, or mark them as
