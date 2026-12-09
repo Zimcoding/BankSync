@@ -46,7 +46,7 @@ class modBankSync extends DolibarrModules
 		$this->editor_name = 'Zimcoding';
 		$this->editor_url = 'https://github.com/Zimcoding';
 
-		$this->version = '1.0.0';
+		$this->version = '1.0.1';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'banksync@banksync';
@@ -137,6 +137,21 @@ class modBankSync extends DolibarrModules
 			'enabled' => 'isModEnabled("banksync")',
 			'position' => 100,
 			'langs' => 'banksync',
+		);
+
+		// Left menu parent: required for the child entries below to be visible
+		$this->menus[$m++] = array(
+			'type' => 'left',
+			'titre' => 'MenuBankSync',
+			'mainmenu' => 'bank',
+			'leftmenu' => 'banksync',
+			'url' => '/custom/banksync/index.php',
+			'langs' => 'banksync',
+			'position' => 100,
+			'perms' => '$user->rights->banksync->import->read',
+			'enabled' => 'isModEnabled("banksync")',
+			'user' => 0,
+			'fk_menu' => 'fk_mainmenu=bank',
 		);
 
 		$this->menus[$m++] = array(
