@@ -31,6 +31,9 @@ class BankSyncParser
 	/** @var array Header labels */
 	public $headers = array();
 
+	/** @var int Line index (0-based) of the detected header row */
+	public $headerLineIndex = 0;
+
 	/** @var array Detected mapping: field => column index */
 	public $mapping = array();
 
@@ -102,7 +105,11 @@ class BankSyncParser
 	}
 
 	/**
-	 * Read the header row and try to auto-map columns to BankSync fields.
+	 * Read the file, locate the real header row and auto-map columns.
+	 *
+	 * Many bank exports start with preamble lines (account holder, IBAN,
+	 * statement period, ...). The header is the line matching the most
+	 * known column keywords, not necessarily the first line.
 	 *
 	 * @param  string $content Raw file content
 	 * @return array  array('headers'=>array, 'mapping'=>array)
@@ -112,21 +119,91 @@ class BankSyncParser
 		$this->delimiter = $this->detectDelimiter($content);
 		$lines = preg_split("/\r\n|\n|\r/", $content);
 
-		foreach ($lines as $line) {
+		$bestIndex = -1;
+		$bestScore = 0;
+		$bestHeaders = array();
+		$firstIndex = -1;
+		$firstHeaders = array();
+		$scanned = 0;
+
+		foreach ($lines as $i => $line) {
 			if (trim($line) === '') {
 				continue;
 			}
-			$this->headers = str_getcsv($line, $this->delimiter);
-			break;
+			if ($firstIndex < 0) {
+				$firstIndex = $i;
+				$firstHeaders = $this->normalizeHeaders(str_getcsv($line, $this->delimiter));
+			}
+			if (++$scanned > 100) {
+				break;
+			}
+
+			$cols = $this->normalizeHeaders(str_getcsv($line, $this->delimiter));
+			$score = $this->scoreHeaderRow($cols);
+			if ($score > $bestScore) {
+				$bestScore = $score;
+				$bestIndex = $i;
+				$bestHeaders = $cols;
+			}
+			if ($bestScore >= 4) {
+				break;	// Unambiguous header row found
+			}
 		}
 
-		$this->headers = array_map(function ($h) {
-			return trim(mb_strtolower(preg_replace('/\s+/', ' ', (string) $h)));
-		}, $this->headers);
+		if ($bestIndex >= 0 && $bestScore >= 3) {
+			$this->headerLineIndex = $bestIndex;
+			$this->headers = $bestHeaders;
+		} else {
+			$this->headerLineIndex = ($firstIndex >= 0 ? $firstIndex : 0);
+			$this->headers = $firstHeaders;
+		}
 
 		$this->mapping = $this->autoMap();
 
-		return array('headers' => $this->headers, 'mapping' => $this->mapping);
+		return array('headers' => $this->headers, 'mapping' => $this->mapping, 'header_line' => $this->headerLineIndex);
+	}
+
+	/**
+	 * Normalize a candidate header row (lowercase, collapse spaces).
+	 *
+	 * @param  array $cols Columns
+	 * @return array
+	 */
+	protected function normalizeHeaders($cols)
+	{
+		return array_map(function ($h) {
+			return trim(mb_strtolower(preg_replace('/\s+/', ' ', (string) $h)));
+		}, $cols);
+	}
+
+	/**
+	 * Score how likely a row is the header (number of known column labels).
+	 *
+	 * @param  array $cols Normalized columns
+	 * @return int
+	 */
+	protected function scoreHeaderRow($cols)
+	{
+		$score = 0;
+		foreach ($cols as $header) {
+			if ($header === '') {
+				continue;
+			}
+			foreach ($this->autoKeywords as $keywords) {
+				foreach ($keywords as $keyword) {
+					if ($header === $keyword) {
+						$score += 2;
+						break 2;
+					}
+					if (strpos($header, $keyword) !== false) {
+						$score += 1;
+						break 2;
+					}
+				}
+			}
+		}
+
+		return $score;
 	}
 
 	/**
@@ -299,40 +376,25 @@ class BankSyncParser
 	 */
 	public function parseFile($content, $mapping = null)
 	{
-		if (!is_array($mapping) || empty($mapping)) {
-			$this->analyze($content);
-			$mapping = $this->mapping;
+		// Always locate the delimiter and the real header row first
+		// (preamble lines with bank account info are skipped automatically).
+		$this->analyze($content);
+		if (is_array($mapping) && !empty($mapping)) {
+			$this->mapping = $mapping;
 		}
 
 		$lines = preg_split("/\r\n|\n|\r/", $content);
 		$result = array();
-		$headerSeen = false;
 
-		foreach ($lines as $rawline) {
+		foreach ($lines as $i => $rawline) {
 			if (trim($rawline) === '') {
 				continue;
 			}
+			if ($i <= $this->headerLineIndex) {
+				continue;	// Skip preamble lines and the header row itself
+			}
 
 			$cols = str_getcsv($rawline, $this->delimiter);
-
-			if (!$headerSeen) {
-				$headerSeen = true;
-				$looksLikeHeader = false;
-				foreach ($cols as $col) {
-					$col = mb_strtolower(trim((string) $col));
-					foreach ($this->autoKeywords as $keywords) {
-						foreach ($keywords as $keyword) {
-							if ($col === $keyword) {
-								$looksLikeHeader = true;
-								break 3;
-							}
-						}
-					}
-				}
-				if ($looksLikeHeader) {
-					continue;
-				}
-			}
 
 			$line = array(
 				'date_op' => null,

@@ -46,7 +46,7 @@ class modBankSync extends DolibarrModules
 		$this->editor_name = 'Zimcoding';
 		$this->editor_url = 'https://github.com/Zimcoding';
 
-		$this->version = '1.0.4';
+		$this->version = '1.1.0';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'banksync@banksync';

@@ -23,7 +23,10 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
    git clone https://github.com/Zimcoding/BankSync /path/to/dolibarr/htdocs/custom/banksync
    ```
 
-   (or copy the contents of this repo to `/path/to/dolibarr/htdocs/custom/banksync`)
+   **If you download the ZIP from GitHub**: it extracts to a folder named
+   `BankSync-main`. Rename that folder to exactly `banksync` (lowercase) and
+   place it in `htdocs/custom/` — the module directory name must be
+   lowercase `banksync` for URLs and paths to work.
 
 2. Log in as admin → **Home > Setup > Modules/Applications** → find
    **BankSync** in the *Financial* family → **Enable**.
@@ -48,6 +51,12 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
    names recognized — e.g. a Belgian KBC export with *Uitvoeringsdatum*,
    *Mededeling*, *Bedrag*, *Tegenpartij naam* maps automatically). Adjust the
    mapping, choose the target bank account and click **Import and analyze**.
+
+   Preamble lines before the header row (account holder, IBAN, statement
+   period, opening balance, ...) are detected and skipped automatically —
+   the header is the line that best matches known column labels. Footer
+   lines (closing balance, totals) without a valid date + amount are
+   ignored.
 2. **Analyze**: every line is classified automatically:
    - `Verified` — matches an existing bank movement, payment or invoice
    - `Suggested` — probable match, needs confirmation
