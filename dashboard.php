@@ -334,14 +334,17 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 	print '</td>';
 
 	print '<td class="right">';
-	if ($mode == 'suggested') {
+	if ($mode == 'suggested' || $mode == 'verified') {
 		if ($line->match_type == 'invoice') {
+			// Verified invoice matches have no payment in Dolibarr yet either:
+			// one click creates the payment, links it to the invoice and marks
+			// the invoice paid when the remaining amount is covered.
 			$invType = $line->amount < 0 ? 'supplier' : 'customer';
 			print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'" style="display:inline">';
 			print '<input type="hidden" name="token" value="'.newToken().'">';
 			print '<input type="hidden" name="action" value="updatepayment">';
 			print '<input type="hidden" name="id" value="'.$import->rowid.'">';
-			print '<input type="hidden" name="tab" value="suggested">';
+			print '<input type="hidden" name="tab" value="'.$mode.'">';
 			print '<input type="hidden" name="lineid" value="'.$line->rowid.'">';
 			print '<input type="hidden" name="invoiceid" value="'.$line->match_id.'">';
 			print '<input type="hidden" name="invtype" value="'.$invType.'">';
@@ -349,8 +352,10 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 			print '<input type="submit" class="button" value="'.$langs->trans("BankSyncUpdatePayment").'">';
 			print '</form> ';
 		}
-		print '<a class="butAction smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=suggested&action=confirmsuggested&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncConfirmOnly").'</a> ';
-		print '<a class="butActionDelete smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=suggested&action=ignore&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncIgnore").'</a>';
+		if ($mode == 'suggested') {
+			print '<a class="butAction smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=suggested&action=confirmsuggested&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncConfirmOnly").'</a> ';
+			print '<a class="butActionDelete smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=suggested&action=ignore&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncIgnore").'</a>';
+		}
 	} elseif ($mode == 'discrepancy') {
 		print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'" style="display:inline">';
 		print '<input type="hidden" name="token" value="'.newToken().'">';
