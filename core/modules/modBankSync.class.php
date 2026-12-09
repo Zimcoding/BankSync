@@ -46,7 +46,7 @@ class modBankSync extends DolibarrModules
 		$this->editor_name = 'Zimcoding';
 		$this->editor_url = 'https://github.com/Zimcoding';
 
-		$this->version = '1.0.1';
+		$this->version = '1.0.2';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'banksync@banksync';
@@ -133,7 +133,7 @@ class modBankSync extends DolibarrModules
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync',
 			'user' => 0,
-			'perms' => '$user->rights->banksync->import->read',
+			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
 			'position' => 100,
 			'langs' => 'banksync',
@@ -148,7 +148,7 @@ class modBankSync extends DolibarrModules
 			'url' => '/custom/banksync/index.php',
 			'langs' => 'banksync',
 			'position' => 100,
-			'perms' => '$user->rights->banksync->import->read',
+			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
 			'fk_menu' => 'fk_mainmenu=bank',
@@ -162,7 +162,7 @@ class modBankSync extends DolibarrModules
 			'url' => '/custom/banksync/index.php',
 			'langs' => 'banksync',
 			'position' => 101,
-			'perms' => '$user->rights->banksync->import->read',
+			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
@@ -176,7 +176,7 @@ class modBankSync extends DolibarrModules
 			'url' => '/custom/banksync/import.php',
 			'langs' => 'banksync',
 			'position' => 102,
-			'perms' => '$user->rights->banksync->import->write',
+			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
@@ -190,7 +190,7 @@ class modBankSync extends DolibarrModules
 			'url' => '/custom/banksync/dashboard.php',
 			'langs' => 'banksync',
 			'position' => 103,
-			'perms' => '$user->rights->banksync->import->read',
+			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
