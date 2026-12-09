@@ -46,7 +46,7 @@ class modBankSync extends DolibarrModules
 		$this->editor_name = 'Zimcoding';
 		$this->editor_url = 'https://github.com/Zimcoding';
 
-		$this->version = '1.1.1';
+		$this->version = '1.1.3';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'banksync@banksync';
@@ -120,24 +120,7 @@ class modBankSync extends DolibarrModules
 		$this->menu = array();	// List of menus to add (read by insert_menus() at module activation)
 		$m = 0;
 
-		$this->menu[$m++] = array(
-			'type' => 'top',
-			'titre' => 'MenuBankSync',
-			'prefix' => img_picto('', $this->picto, 'class="pictofixedwidth"'),
-			'menus' => 'all',
-			'fk_menu' => '',
-			'url' => '/custom/banksync/index.php',
-			'target' => '',
-			'mainmenu' => 'bank',
-			'leftmenu' => 'banksync',
-			'user' => 0,
-			'perms' => '1',
-			'enabled' => 'isModEnabled("banksync")',
-			'position' => 100,
-			'langs' => 'banksync@banksync',
-		);
-
-		// Left menu parent: required for the child entries below to be visible
+		// Left menu parent (no top-menu tab is added on purpose)
 		$this->menu[$m++] = array(
 			'type' => 'left',
 			'titre' => 'MenuBankSync',
@@ -226,7 +209,7 @@ class modBankSync extends DolibarrModules
 		$sql = array();
 		include_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
 
-		$sql[] = "CREATE TABLE IF NOT EXISTS llx_banksync_import (
+		$sql[] = "CREATE TABLE IF NOT EXISTS ".MAIN_DB_PREFIX."banksync_import (
 			rowid integer AUTO_INCREMENT PRIMARY KEY,
 			ref varchar(30) NOT NULL,
 			entity integer DEFAULT 1 NOT NULL,
@@ -246,7 +229,7 @@ class modBankSync extends DolibarrModules
 			tms timestamp
 		)ENGINE=innodb;";
 
-		$sql[] = "CREATE TABLE IF NOT EXISTS llx_banksync_line (
+		$sql[] = "CREATE TABLE IF NOT EXISTS ".MAIN_DB_PREFIX."banksync_line (
 			rowid integer AUTO_INCREMENT PRIMARY KEY,
 			entity integer DEFAULT 1 NOT NULL,
 			fk_import integer NOT NULL,

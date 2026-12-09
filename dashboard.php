@@ -44,7 +44,7 @@ if (!$import) {
 	// Opened without an import id (e.g. from the left menu) or with an unknown id:
 	// send the user to the imports list instead of an error page.
 	setEventMessages($langs->trans("BankSyncErrorImportNotFound"), null, 'warnings');
-	header('Location: '.dol_buildpath('/custom/banksync/index.php', 1).'?token='.newToken());
+	header('Location: ./index.php?token='.newToken());
 	exit;
 }
 
@@ -267,7 +267,7 @@ if ($action == 'deleteimport' && $user->rights->banksync->import->delete) {
 	$db->query("DELETE FROM ".MAIN_DB_PREFIX."banksync_import WHERE rowid = ".((int) $import->rowid));
 	$db->commit();
 	setEventMessages($langs->trans("BankSyncImportDeleted"), null, 'mesgs');
-	header('Location: '.dol_buildpath('/custom/banksync/index.php', 1).'?token='.newToken());
+	header('Location: ./index.php?token='.newToken());
 	exit;
 }
 
