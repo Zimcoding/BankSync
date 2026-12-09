@@ -19,7 +19,7 @@ require_once __DIR__.'/../../main.inc.php';
 require_once __DIR__.'/class/banksyncmatcher.class.php';
 require_once __DIR__.'/lib/banksync.lib.php';
 
-$langs->loadLangs(array('banksync', 'banks@bank', 'compta', 'bills', 'suppliers'));
+$langs->loadLangs(array('banksync@banksync', 'banks@bank', 'compta', 'bills', 'suppliers'));
 
 if (!$user->rights->banksync->import->read) {
 	accessforbidden();
@@ -41,7 +41,11 @@ $sql .= " WHERE rowid = ".((int) $id)." AND entity = ".((int) $conf->entity);
 $resql = $db->query($sql);
 $import = $resql ? $db->fetch_object($resql) : null;
 if (!$import) {
-	accessforbidden($langs->transnoentities("BankSyncErrorImportNotFound"));
+	// Opened without an import id (e.g. from the left menu) or with an unknown id:
+	// send the user to the imports list instead of an error page.
+	setEventMessages($langs->trans("BankSyncErrorImportNotFound"), null, 'warnings');
+	header('Location: '.dol_buildpath('/custom/banksync/index.php', 1).'?token='.newToken());
+	exit;
 }
 
 $accounts = array();

@@ -46,7 +46,7 @@ class modBankSync extends DolibarrModules
 		$this->editor_name = 'Zimcoding';
 		$this->editor_url = 'https://github.com/Zimcoding';
 
-		$this->version = '1.0.3';
+		$this->version = '1.0.4';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'banksync@banksync';
@@ -64,7 +64,7 @@ class modBankSync extends DolibarrModules
 
 		$this->hidden = false;
 
-		$this->langfiles = array("banksync");
+		$this->langfiles = array("banksync@banksync");
 
 		$this->depends = array();
 		$this->requiredby = array();
@@ -134,7 +134,7 @@ class modBankSync extends DolibarrModules
 			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
 			'position' => 100,
-			'langs' => 'banksync',
+			'langs' => 'banksync@banksync',
 		);
 
 		// Left menu parent: required for the child entries below to be visible
@@ -144,7 +144,7 @@ class modBankSync extends DolibarrModules
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync',
 			'url' => '/custom/banksync/index.php',
-			'langs' => 'banksync',
+			'langs' => 'banksync@banksync',
 			'position' => 100,
 			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
@@ -158,7 +158,7 @@ class modBankSync extends DolibarrModules
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync',
 			'url' => '/custom/banksync/index.php',
-			'langs' => 'banksync',
+			'langs' => 'banksync@banksync',
 			'position' => 101,
 			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
@@ -172,7 +172,7 @@ class modBankSync extends DolibarrModules
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync_import',
 			'url' => '/custom/banksync/import.php',
-			'langs' => 'banksync',
+			'langs' => 'banksync@banksync',
 			'position' => 102,
 			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
@@ -186,7 +186,7 @@ class modBankSync extends DolibarrModules
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync_dashboard',
 			'url' => '/custom/banksync/dashboard.php',
-			'langs' => 'banksync',
+			'langs' => 'banksync@banksync',
 			'position' => 103,
 			'perms' => '1',
 			'enabled' => 'isModEnabled("banksync")',
@@ -200,7 +200,7 @@ class modBankSync extends DolibarrModules
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync_setup',
 			'url' => '/custom/banksync/admin/setup.php',
-			'langs' => 'banksync',
+			'langs' => 'banksync@banksync',
 			'position' => 104,
 			'perms' => '$user->admin',
 			'enabled' => 'isModEnabled("banksync")',

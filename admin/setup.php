@@ -19,7 +19,7 @@ require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
 require_once __DIR__.'/../lib/banksync.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 
-$langs->loadLangs(array('banksync', 'banks@bank', 'admin'));
+$langs->loadLangs(array('banksync@banksync', 'banks@bank', 'admin'));
 
 if (!$user->admin) {
 	accessforbidden();
