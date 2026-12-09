@@ -46,7 +46,7 @@ class modBankSync extends DolibarrModules
 		$this->editor_name = 'Zimcoding';
 		$this->editor_url = 'https://github.com/Zimcoding';
 
-		$this->version = '1.0.2';
+		$this->version = '1.0.3';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'banksync@banksync';
@@ -117,12 +117,10 @@ class modBankSync extends DolibarrModules
 		$this->rights[$r][5] = 'delete';
 		$r++;
 
-		$this->menu = 1;
-		$this->menu_handler = 'auguria';
-		$this->menus = array();
+		$this->menu = array();	// List of menus to add (read by insert_menus() at module activation)
 		$m = 0;
 
-		$this->menus[$m++] = array(
+		$this->menu[$m++] = array(
 			'type' => 'top',
 			'titre' => 'MenuBankSync',
 			'prefix' => img_picto('', $this->picto, 'class="pictofixedwidth"'),
@@ -140,7 +138,7 @@ class modBankSync extends DolibarrModules
 		);
 
 		// Left menu parent: required for the child entries below to be visible
-		$this->menus[$m++] = array(
+		$this->menu[$m++] = array(
 			'type' => 'left',
 			'titre' => 'MenuBankSync',
 			'mainmenu' => 'bank',
@@ -154,7 +152,7 @@ class modBankSync extends DolibarrModules
 			'fk_menu' => 'fk_mainmenu=bank',
 		);
 
-		$this->menus[$m++] = array(
+		$this->menu[$m++] = array(
 			'type' => 'left',
 			'titre' => 'MenuBankSyncImports',
 			'mainmenu' => 'bank',
@@ -168,7 +166,7 @@ class modBankSync extends DolibarrModules
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
 		);
 
-		$this->menus[$m++] = array(
+		$this->menu[$m++] = array(
 			'type' => 'left',
 			'titre' => 'MenuBankSyncImport',
 			'mainmenu' => 'bank',
@@ -182,7 +180,7 @@ class modBankSync extends DolibarrModules
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
 		);
 
-		$this->menus[$m++] = array(
+		$this->menu[$m++] = array(
 			'type' => 'left',
 			'titre' => 'MenuBankSyncDashboard',
 			'mainmenu' => 'bank',
@@ -196,7 +194,7 @@ class modBankSync extends DolibarrModules
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
 		);
 
-		$this->menus[$m++] = array(
+		$this->menu[$m++] = array(
 			'type' => 'left',
 			'titre' => 'MenuBankSyncSetup',
 			'mainmenu' => 'bank',
