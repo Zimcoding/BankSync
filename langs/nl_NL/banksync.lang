@@ -79,3 +79,6 @@ BankSyncErrorNoInvoiceSelected=Kies eerst een factuur.
 BankSyncErrorNoAccountSelected=Kies eerst een doelbankrekening.
 Status=Status
 Settings=Instellingen
+BankSyncErrorTempDirFailed=Kan de tijdelijke map %s niet aanmaken of beschrijven. Controleer de rechten van de Dolibarr-documentenmap.
+BankSyncErrorNoLinesDetail=Gevonden kolomkopregel: %s. Controleer hieronder of de kolommen Datum en Bedrag naar de juiste kolommen verwijzen.
+BankSyncImportSummary=Matchresultaat: %s geverifieerd, %s mogelijke matches, %s afwijkingen, %s overschrijvingen.

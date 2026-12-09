@@ -79,3 +79,6 @@ BankSyncErrorNoInvoiceSelected=Bitte zuerst eine Rechnung wählen.
 BankSyncErrorNoAccountSelected=Bitte zuerst ein Zielbankkonto wählen.
 Status=Status
 Settings=Einstellungen
+BankSyncErrorTempDirFailed=Das temporäre Verzeichnis %s kann nicht erstellt oder beschrieben werden. Bitte die Berechtigungen des Dolibarr-Dokumentenverzeichnisses prüfen.
+BankSyncErrorNoLinesDetail=Erkannte Kopfzeile: %s. Bitte unten prüfen, ob die Spalten Datum und Betrag auf die richtigen Spalten zeigen.
+BankSyncImportSummary=Match-Ergebnis: %s verifiziert, %s vorgeschlagen, %s Abweichungen, %s Überweisungen.

@@ -74,34 +74,43 @@ if ($action == 'upload') {
 
 	if (!$error) {
 		dol_mkdir($tempDir);
-		$tempFile = $tempDir.'/'.dol_print_date(dol_now(), 'dayhourlog').'_'.dol_basename($name);
-		if (move_uploaded_file($_FILES['statementfile']['tmp_name'], $tempFile)) {
-			$db->begin();
-
-			$ref = 'BSI'.dol_print_date(dol_now(), 'ymd').'-'.substr(sha1(uniqid('', true)), 0, 4);
-
-			$sql = "INSERT INTO ".MAIN_DB_PREFIX."banksync_import";
-			$sql .= " (ref, entity, filename, status, fk_user_creat, datec)";
-			$sql .= " VALUES ('".$db->escape($ref)."', ".((int) $conf->entity).", '".$db->escape($name)."', 'mapping', ".((int) $user->id).", '".$db->idate(dol_now())."')";
-
-			$resql = $db->query($sql);
-			if ($resql) {
-				$importId = $db->last_insert_id(MAIN_DB_PREFIX.'banksync_import');
-
-				$metaFile = $tempDir.'/'.$importId.'.meta';
-				file_put_contents($metaFile, $tempFile);
-
-				$db->commit();
-				header('Location: '.$_SERVER['PHP_SELF'].'?id='.$importId.'&step=2&token='.newToken());
-				exit;
-			} else {
-				$db->rollback();
-				$error++;
-				$errors[] = $db->lasterror();
-			}
-		} else {
+		if (!is_dir($tempDir) || !is_writable($tempDir)) {
 			$error++;
-			$errors[] = $langs->trans("BankSyncErrorUploadFailed");
+			$errors[] = $langs->trans("BankSyncErrorTempDirFailed", $tempDir);
+		} else {
+			$tempFile = $tempDir.'/'.dol_print_date(dol_now(), 'dayhourlog').'_'.dol_basename($name);
+			if (move_uploaded_file($_FILES['statementfile']['tmp_name'], $tempFile)) {
+				$db->begin();
+
+				$ref = 'BSI'.dol_print_date(dol_now(), 'ymd').'-'.substr(sha1(uniqid('', true)), 0, 4);
+
+				$sql = "INSERT INTO ".MAIN_DB_PREFIX."banksync_import";
+				$sql .= " (ref, entity, filename, status, fk_user_creat, datec)";
+				$sql .= " VALUES ('".$db->escape($ref)."', ".((int) $conf->entity).", '".$db->escape($name)."', 'mapping', ".((int) $user->id).", '".$db->idate(dol_now())."')";
+
+				$resql = $db->query($sql);
+				if ($resql) {
+					$importId = $db->last_insert_id(MAIN_DB_PREFIX.'banksync_import');
+
+					$metaFile = $tempDir.'/'.$importId.'.meta';
+					if (file_put_contents($metaFile, $tempFile) === false) {
+						$db->rollback();
+						$error++;
+						$errors[] = $langs->trans("BankSyncErrorTempDirFailed", $tempDir);
+					} else {
+						$db->commit();
+						header('Location: '.$_SERVER['PHP_SELF'].'?id='.$importId.'&step=2&token='.newToken());
+						exit;
+					}
+				} else {
+					$db->rollback();
+					$error++;
+					$errors[] = $db->lasterror();
+				}
+			} else {
+				$error++;
+				$errors[] = $langs->trans("BankSyncErrorUploadFailed");
+			}
 		}
 	}
 	$action = '';
@@ -134,6 +143,7 @@ if ($action == 'analyze') {
 			if (empty($lines)) {
 				$error++;
 				$errors[] = $langs->trans("BankSyncErrorNoLines");
+				$errors[] = $langs->trans("BankSyncErrorNoLinesDetail", implode(' | ', array_slice($parser->headers, 0, 8)));
 			} else {
 				$db->begin();
 
@@ -158,7 +168,9 @@ if ($action == 'analyze') {
 					$db->commit();
 
 					setEventMessages($langs->trans("BankSyncImportDone", $stored['inserted'], $stored['duplicates']), null, 'mesgs');
-					header('Location: '.dol_buildpath('/custom/banksync/dashboard.php', 1).'?id='.$importId.'&token='.newToken());
+					$stats = $matcher->stats;
+					setEventMessages($langs->trans("BankSyncImportSummary", $stats['verified'], $stats['suggested'], $stats['discrepancy'], $stats['transfer']), null, 'mesgs');
+					header('Location: '.dol_buildpath('/custom/banksync/index.php', 1).'?token='.newToken());
 					exit;
 				} else {
 					$db->rollback();
@@ -172,6 +184,10 @@ if ($action == 'analyze') {
 /*
  * View
  */
+
+if (!empty($errors)) {
+	setEventMessages(null, $errors, 'errors');
+}
 
 llxHeader('', $langs->trans("BankSyncImportTitle"), '', '', 0, 0, '', '', '', 'mod-banksync page-banksync-import');
 
