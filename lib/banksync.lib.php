@@ -79,6 +79,7 @@ function banksyncDashboardPrepareHead($import)
 		'suggested' => array('BankSyncTabSuggested', $import->nb_suggested),
 		'discrepancy' => array('BankSyncTabDiscrepancy', $import->nb_discrepancy),
 		'transfer' => array('BankSyncTabTransfer', $import->nb_transfer),
+		'invoices' => array('BankSyncTabInvoices', ''),
 		'orphans' => array('BankSyncTabOrphans', ''),
 	);
 
