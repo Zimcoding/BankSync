@@ -128,3 +128,5 @@ BankSyncSelectLine=Selecteer bankregel
 BankSyncNotSet=Niet ingesteld
 BankSyncWithPayment=Heeft mogelijke betaling(en)
 BankSyncWithoutPayment=Geen mogelijke betaling
+BankSyncMassPaid=%s factuur(en) betaald met een matchende bankregel.
+BankSyncMassSkipped=%s factuur(en) overgeslagen (geen of meerdere matchende bankregels).

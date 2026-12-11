@@ -128,3 +128,5 @@ BankSyncSelectLine=Bankzeile auswählen
 BankSyncNotSet=Nicht gesetzt
 BankSyncWithPayment=Hat mögliche Zahlung(en)
 BankSyncWithoutPayment=Keine mögliche Zahlung
+BankSyncMassPaid=%s Rechnung(en) mit passender Bankzeile bezahlt.
+BankSyncMassSkipped=%s Rechnung(en) übersprungen (keine oder mehrere passende Bankzeilen).

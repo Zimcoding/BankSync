@@ -90,7 +90,9 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      Dolibarr list machinery: sortable columns, a filter row (free-text
      search, amount search, paired/unpaired/linked/unlinked), a column
      chooser, pagination and **mass actions** (select lines with the
-     checkboxes, then *Verify selected* or *Ignore selected*). Paired Out/In
+     checkboxes, then *Verify selected* or *Ignore selected*). The mass
+     action select is always visible, and the **column chooser applies
+     immediately** (the list reloads as soon as a column is ticked). Paired Out/In
      movements are kept next to each other by the default sort, and next to
      every statement line is the linked Dolibarr document with its **amount**,
      **thirdparty** and **note**. The note column also shows the bank account
@@ -114,7 +116,13 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      Dolibarr list too (sorting, filters, column chooser, pagination, records
      per page) with extra filters: customer/supplier, **remaining amount** and
      **only invoices with/without a possible payment**. The tab shows the
-     total number of open invoices.
+     total number of open invoices. It also has a checkbox column with an
+     always-visible mass action: select invoices and pick **Link payment** to
+     pay each one from its unique matching bank line (invoices without
+     exactly one candidate are skipped with a warning).
+   - On both lists the **column chooser applies immediately**: the page
+     reloads with the new column set (the choice is stored per user and page,
+     as in the core lists).
    - The dashboard tab badges (Verified/Suggested/... counts) are recomputed
      at every page load, so they always reflect the real lines.
    - Check the *Payments not on statement* tab for Dolibarr payments missing
