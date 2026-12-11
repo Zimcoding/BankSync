@@ -69,6 +69,17 @@ if ($resql) {
 	$db->free($resql);
 }
 
+// Number of open invoices (customer + supplier), used for the tab badge.
+$nbOpenInvoices = 0;
+$sql = "SELECT (SELECT COUNT(*) FROM ".MAIN_DB_PREFIX."facture WHERE entity = ".((int) $conf->entity)." AND fk_statut = 1 AND paye = 0)";
+$sql .= " + (SELECT COUNT(*) FROM ".MAIN_DB_PREFIX."facture_fourn WHERE entity = ".((int) $conf->entity)." AND fk_statut = 1 AND paye = 0) as nb";
+$resql = $db->query($sql);
+if ($resql) {
+	$obj = $db->fetch_object($resql);
+	$nbOpenInvoices = $obj ? (int) $obj->nb : 0;
+	$db->free($resql);
+}
+
 $openInvoices = array();
 $sql = "SELECT f.rowid, f.ref, f.total_ttc, s.nom as socname, 'customer' as itype";
 $sql .= " FROM ".MAIN_DB_PREFIX."facture as f LEFT JOIN ".MAIN_DB_PREFIX."societe as s ON s.rowid = f.fk_soc";
@@ -403,7 +414,7 @@ if ($action == 'deleteimport' && $user->rights->banksync->import->delete) {
 
 llxHeader('', $langs->trans("BankSyncDashboardTitle").' '.$import->ref, '', '', 0, 0, '', '', '', 'mod-banksync page-banksync-dashboard');
 
-$head = banksyncDashboardPrepareHead($import);
+$head = banksyncDashboardPrepareHead($import, $nbOpenInvoices);
 print dol_get_fiche_head($head, $tab, $langs->trans("BankSyncDashboardTitle").' '.$import->ref, -1, 'banksync@banksync');
 
 print '<table class="border centpercent">';
@@ -911,7 +922,7 @@ if ($tab == 'transfer') {
 	$searchSall = trim(GETPOST('search_sall', 'alpha'));
 	$searchAmount = trim(GETPOST('search_amount', 'alpha'));
 	$searchState = GETPOST('search_state', 'alpha');
-	$param = '&id='.$id;
+	$param = '&id='.$id.'&tab='.$tab;
 	if ($searchSall != '') {
 		$param .= '&search_sall='.urlencode($searchSall);
 	}
@@ -968,6 +979,8 @@ if ($tab == 'transfer') {
 		$db->free($resql);
 	}
 	$num = count($transferLines);
+	// Only show $limit rows; the possible extra row was fetched to detect a next page.
+	$transferLines = array_slice($transferLines, 0, $limit);
 
 	$docInfo = banksyncLoadDocInfo($db, $transferLines);
 
@@ -1242,7 +1255,7 @@ if ($tab == 'invoices') {
 	$searchType = GETPOST('search_type', 'alpha');
 	$searchCand = GETPOST('search_cand', 'alpha');
 	$searchAmount = trim(GETPOST('search_amount', 'alpha'));
-	$param = '&id='.$id;
+	$param = '&id='.$id.'&tab='.$tab;
 	if ($searchSall != '') {
 		$param .= '&search_sall='.urlencode($searchSall);
 	}
@@ -1305,6 +1318,8 @@ if ($tab == 'invoices') {
 		$db->free($resql);
 	}
 	$num = count($invoiceRows);
+	// Only show $limit rows; the possible extra row was fetched to detect a next page.
+	$invoiceRows = array_slice($invoiceRows, 0, $limit);
 
 	// All non-ignored bank lines of this import, used to find candidates.
 	$allLines = array();

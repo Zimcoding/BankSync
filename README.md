@@ -111,9 +111,10 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      the payment, links it to the bank account and marks the invoice paid
      when fully covered). If no amount matches, any other line can be linked
      from a dropdown (also a searchable combobox). The tab is a standard
-     Dolibarr list too (sorting, filters, column chooser, pagination) with
-     extra filters: customer/supplier, **remaining amount** and **only
-     invoices with/without a possible payment**.
+     Dolibarr list too (sorting, filters, column chooser, pagination, records
+     per page) with extra filters: customer/supplier, **remaining amount** and
+     **only invoices with/without a possible payment**. The tab shows the
+     total number of open invoices.
    - The dashboard tab badges (Verified/Suggested/... counts) are recomputed
      at every page load, so they always reflect the real lines.
    - Check the *Payments not on statement* tab for Dolibarr payments missing
