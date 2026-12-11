@@ -122,7 +122,9 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      exactly one candidate are skipped with a warning).
    - On both lists the **column chooser applies immediately**: the page
      reloads with the new column set (the choice is stored per user and page,
-     as in the core lists).
+     as in the core lists). The **records-per-page selector** also navigates
+     directly (same mechanism as the pagination links), so changing the
+     number of elements per page works on both lists.
    - The dashboard tab badges (Verified/Suggested/... counts) are recomputed
      at every page load, so they always reflect the real lines.
    - Check the *Payments not on statement* tab for Dolibarr payments missing
