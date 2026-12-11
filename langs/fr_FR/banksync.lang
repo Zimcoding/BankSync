@@ -126,3 +126,5 @@ BankSyncNoCandidates=Aucune ligne bancaire de cet import avec un montant corresp
 BankSyncNoOpenInvoices=Aucune facture ouverte trouvée.
 BankSyncSelectLine=Sélectionner une ligne bancaire
 BankSyncNotSet=Non défini
+BankSyncWithPayment=A un paiement possible
+BankSyncWithoutPayment=Aucun paiement possible
