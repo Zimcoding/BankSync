@@ -714,6 +714,30 @@ jQuery(document).ready(function () {
 }
 
 /**
+ * Print the JS that makes the records-per-page selector navigate by GET,
+ * the same mechanism as the pagination links. The core selector submits the
+ * surrounding form instead, which does not work on this page, so the core
+ * change handler is removed first to avoid a double action.
+ *
+ * @param string $baseUrl Page URL with every parameter except limit/page (JS-escaped)
+ * @param int    $page    Current page number
+ * @return void
+ */
+function banksyncLimitSelectorNav($baseUrl, $page)
+{
+	print '<script nonce="'.getNonce().'">
+jQuery(document).ready(function () {
+	jQuery(".selectlimit").off("change").on("change", function () {
+		var v = parseInt(jQuery(this).val(), 10);
+		if (v > 0) {
+			window.location.href = "'.$baseUrl.'&limit=" + v + "&page='.((int) $page).'";
+		}
+	});
+});
+</script>';
+}
+
+/**
  * Sort transfer lines so paired Out/In lines sit next to each other,
  * unpaired lines last. Within a pair the Out line (negative) comes first.
  *
@@ -1130,6 +1154,7 @@ if ($tab == 'transfer') {
 	print '<input type="hidden" name="page" value="'.$page.'">';
 
 	print_barre_liste($langs->trans("BankSyncTransferList"), $page, $_SERVER['PHP_SELF'], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'bank', 0, '', '', $limit);
+	banksyncLimitSelectorNav(dol_escape_js($_SERVER['PHP_SELF'].'?'.$param.'&sortfield='.urlencode($sortfield).'&sortorder='.urlencode($sortorder)), $page);
 
 	print '<div class="div-table-responsive">';
 	print '<table class="tagtable nobottomiftotal liste">';
@@ -1472,6 +1497,7 @@ if ($tab == 'invoices') {
 	print '<input type="hidden" name="page" value="'.$page.'">';
 
 	print_barre_liste($langs->trans("BankSyncTabInvoices"), $page, $_SERVER['PHP_SELF'], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'bill', 0, '', '', $limit);
+	banksyncLimitSelectorNav(dol_escape_js($_SERVER['PHP_SELF'].'?'.$param.'&sortfield='.urlencode($sortfield).'&sortorder='.urlencode($sortorder)), $page);
 
 	print '<div class="div-table-responsive">';
 	print '<table class="tagtable nobottomiftotal liste">';
