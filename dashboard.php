@@ -97,201 +97,163 @@ if ($resql) {
  */
 
 if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
-	$lineId = GETPOST('lineid', 'int');
-	$invoiceId = GETPOST('invoiceid', 'int');
-	$invtype = GETPOST('invtype', 'alpha');
-	if ($invtype == 'customer' || $invtype == 'supplier') {
-		$invoiceType = $invtype;
-	} else {
-		// Type not posted (e.g. discrepancy select): detect in which table the invoice lives.
-		$resT = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."facture WHERE rowid = ".((int) $invoiceId));
-		$invoiceType = ($resT && $db->num_rows($resT) > 0) ? 'customer' : 'supplier';
-		if ($resT) {
-			$db->free($resT);
-		}
-	}
-	$accountId = GETPOST('accountid', 'int');
-
-	if (empty($invoiceId)) {
-		$error++;
-		$errors[] = $langs->trans("BankSyncErrorNoInvoiceSelected");
-	}
-	if (empty($accountId)) {
-		$error++;
-		$errors[] = $langs->trans("BankSyncErrorNoAccountSelected");
-	}
-
-	// Resolve the payment mode (code of llx_c_paiement, e.g. VIR). Without it
-	// Account::addline() aborts with 'OperNotDefined' and fk_paiement stays 0.
-	$paymentMode = trim((string) getDolGlobalString('BANKSYNC_PAYMENT_MODE', 'VIR'));
-	if ($paymentMode == '') {
-		$paymentMode = 'VIR';
-	}
-	$paymentModeId = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
-	if ($paymentModeId <= 0 && $paymentMode != 'VIR') {
-		// Fall back to the default bank transfer code if the configured code is unknown.
-		$paymentMode = 'VIR';
-		$paymentModeId = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
-	}
-	if ($paymentModeId <= 0) {
-		$error++;
-		$errors[] = $langs->trans("BankSyncErrorPaymentModeNotFound", $paymentMode);
-	}
-
-	if (!$error) {
-		$db->begin();
-
-		$resLine = $db->query("SELECT rowid, date_op, amount, description, counterparty_name FROM ".MAIN_DB_PREFIX."banksync_line WHERE rowid = ".((int) $lineId)." AND entity = ".((int) $conf->entity));
-		$line = $resLine ? $db->fetch_object($resLine) : null;
-		if (!$line) {
-			$db->rollback();
-			$error++;
-			$errors[] = $langs->trans("BankSyncErrorLineNotFound");
+		$lineId = GETPOST('lineid', 'int');
+		$invoiceId = GETPOST('invoiceid', 'int');
+		$invtype = GETPOST('invtype', 'alpha');
+		if ($invtype == 'customer' || $invtype == 'supplier') {
+			$invoiceType = $invtype;
 		} else {
-			$amount = abs((float) $line->amount);
-
-			require_once DOL_DOCUMENT_ROOT.'/compta/paiement/class/paiement.class.php';
-			$paymentOk = false;
-			$paymentId = 0;
-			$invoicePaid = false;
-
-			if ($invoiceType == 'customer') {
-				require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
-
-				$facture = new Facture($db);
-				if ($facture->fetch($invoiceId) <= 0) {
-					$error++;
-					$errors[] = $langs->trans("BankSyncErrorInvoiceNotFound");
-				} else {
-					$paiement = new Paiement($db);
-					$paiement->datepaye = $db->jdate($line->date_op);
-					$paiement->amounts = array($invoiceId => $amount);
-					$paiement->multicurrency_amounts = array();
-					$paiement->num_payment = '';
-					$paiement->paiementcode = $paymentMode;
-					$paiement->paiementid = $paymentModeId;
-					$paiement->note = '[BankSync] '.dol_trunc($line->counterparty_name.' '.$line->description, 80);
-
-					$paymentId = $paiement->create($user, 0);
-					if ($paymentId < 0) {
-						$error++;
-						$errors[] = $langs->trans("BankSyncErrorPaymentFailed").': '.$paiement->error;
-					} else {
-						$bankRes = $paiement->addPaymentToBank($user, 'payment', 'BankSync '.$facture->ref, $accountId, '', '');
-						if ($bankRes < 0) {
-							$error++;
-							$errors[] = $langs->trans("BankSyncErrorBankLinkFailed").': '.$paiement->error;
-						}
-					}
-
-					if (!$error) {
-						$paidTotal = 0.0;
-						$resPaid = $db->query("SELECT SUM(amount) as total FROM ".MAIN_DB_PREFIX."paiement_facture WHERE fk_facture = ".((int) $invoiceId));
-						if ($resPaid) {
-							$o = $db->fetch_object($resPaid);
-							$paidTotal = $o && $o->total !== null ? (float) $o->total : 0.0;
-							$db->free($resPaid);
-						}
-						if ($paidTotal >= (float) $facture->total_ttc - 0.005 && $facture->statut == 1) {
-							if ($facture->set_paid($user) < 0) {
-								$error++;
-								$errors[] = $langs->trans("BankSyncErrorSetPaidFailed").': '.$facture->error;
-							} else {
-								$invoicePaid = true;
-							}
-						}
-					}
-				}
-			} else {
-				require_once DOL_DOCUMENT_ROOT.'/fourn/class/paiementfourn.class.php';
-				require_once DOL_DOCUMENT_ROOT.'/fourn/class/fournisseur.facture.class.php';
-
-				$facture = new FactureFournisseur($db);
-				if ($facture->fetch($invoiceId) <= 0) {
-					$error++;
-					$errors[] = $langs->trans("BankSyncErrorInvoiceNotFound");
-				} else {
-					$paiement = new PaiementFourn($db);
-					$paiement->datepaye = $db->jdate($line->date_op);
-					$paiement->amounts = array($invoiceId => $amount);
-					$paiement->num_payment = '';
-					$paiement->paiementcode = $paymentMode;
-					$paiement->paiementid = $paymentModeId;
-					$paiement->note = '[BankSync] '.dol_trunc($line->counterparty_name.' '.$line->description, 80);
-
-					$paymentId = $paiement->create($user, 0);
-					if ($paymentId < 0) {
-						$error++;
-						$errors[] = $langs->trans("BankSyncErrorPaymentFailed").': '.$paiement->error;
-					} else {
-						$bankRes = $paiement->addPaymentToBank($user, 'payment_supplier', 'BankSync '.$facture->ref, $accountId, '', '');
-						if ($bankRes < 0) {
-							$error++;
-							$errors[] = $langs->trans("BankSyncErrorBankLinkFailed").': '.$paiement->error;
-						}
-					}
-
-					if (!$error) {
-						$paidTotal = 0.0;
-						$resPaid = $db->query("SELECT SUM(amount) as total FROM ".MAIN_DB_PREFIX."paiementfourn_facturefourn WHERE fk_facturefourn = ".((int) $invoiceId));
-						if ($resPaid) {
-							$o = $db->fetch_object($resPaid);
-							$paidTotal = $o && $o->total !== null ? (float) $o->total : 0.0;
-							$db->free($resPaid);
-						}
-						if ($paidTotal >= (float) $facture->total_ttc - 0.005 && $facture->statut == 1) {
-							if ($facture->set_paid($user) < 0) {
-								$error++;
-								$errors[] = $langs->trans("BankSyncErrorSetPaidFailed").': '.$facture->error;
-							} else {
-								$invoicePaid = true;
-							}
-						}
-					}
-				}
-			}
-
-			if (!$error) {
-				$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'verified', match_type = 'invoice', match_id = ".((int) $invoiceId).", match_label = 'payment_".((int) $paymentId)."'";
-				$sql .= " WHERE rowid = ".((int) $lineId);
-				$db->query($sql);
-
-				$matcher = new BankSyncMatcher($db, $conf->entity);
-				$counts = array('verified' => 0, 'suggested' => 0, 'discrepancy' => 0, 'transfer' => 0, 'ignored' => 0);
-				$resCount = $db->query("SELECT status, COUNT(*) as nb FROM ".MAIN_DB_PREFIX."banksync_line WHERE fk_import = ".((int) $import->rowid)." GROUP BY status");
-				if ($resCount) {
-					while ($o = $db->fetch_object($resCount)) {
-						if (isset($counts[$o->status])) {
-							$counts[$o->status] = (int) $o->nb;
-						}
-					}
-					$db->free($resCount);
-				}
-				$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_import SET nb_verified = ".((int) $counts['verified']).", nb_suggested = ".((int) $counts['suggested']).", nb_discrepancy = ".((int) $counts['discrepancy']).", nb_transfer = ".((int) $counts['transfer']).", nb_ignored = ".((int) $counts['ignored']);
-				$sql .= " WHERE rowid = ".((int) $import->rowid);
-				$db->query($sql);
-
-				$db->commit();
-				$accountLabel = isset($accounts[$accountId]) ? $accounts[$accountId] : (string) $accountId;
-				// PaiementFourn::create() does not set ->ref, fall back to the payment id.
-				$paymentRef = !empty($paiement->ref) ? $paiement->ref : (string) $paymentId;
-				$msg = $langs->trans("BankSyncPaymentCreated", $paymentRef, $facture->ref, price($amount, 0, '', 1, -1, -1, $conf->currency), $accountLabel);
-				if (!empty($invoicePaid)) {
-					$msg .= ' '.$langs->trans("BankSyncInvoiceMarkedPaid", $facture->ref);
-				}
-				setEventMessages($msg, null, 'mesgs');
-			} else {
-				$db->rollback();
+			// Type not posted (e.g. discrepancy select): detect in which table the invoice lives.
+			$resT = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."facture WHERE rowid = ".((int) $invoiceId));
+			$invoiceType = ($resT && $db->num_rows($resT) > 0) ? 'customer' : 'supplier';
+			if ($resT) {
+				$db->free($resT);
 			}
 		}
+		$accountId = GETPOST('accountid', 'int');
+
+		if (empty($invoiceId)) {
+			$error++;
+			$errors[] = $langs->trans("BankSyncErrorNoInvoiceSelected");
+		}
+		if (empty($accountId)) {
+			$error++;
+			$errors[] = $langs->trans("BankSyncErrorNoAccountSelected");
+		}
+
+		// Resolve the payment mode (code of llx_c_paiement, e.g. VIR). Without it
+		// Account::addline() aborts with 'OperNotDefined' and fk_paiement stays 0.
+		$paymentMode = trim((string) getDolGlobalString('BANKSYNC_PAYMENT_MODE', 'VIR'));
+		if ($paymentMode == '') {
+			$paymentMode = 'VIR';
+		}
+		$paymentModeId = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
+		if ($paymentModeId <= 0 && $paymentMode != 'VIR') {
+			// Fall back to the default bank transfer code if the configured code is unknown.
+			$paymentMode = 'VIR';
+			$paymentModeId = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
+		}
+		if ($paymentModeId <= 0) {
+			$error++;
+			$errors[] = $langs->trans("BankSyncErrorPaymentModeNotFound", $paymentMode);
+		}
+
+		if (!$error) {
+			$resLine = $db->query("SELECT rowid, date_op, amount, description, counterparty_name FROM ".MAIN_DB_PREFIX."banksync_line WHERE rowid = ".((int) $lineId)." AND entity = ".((int) $conf->entity));
+			$line = $resLine ? $db->fetch_object($resLine) : null;
+			if ($resLine) {
+				$db->free($resLine);
+			}
+			if (!$line) {
+				$error++;
+				$errors[] = $langs->trans("BankSyncErrorLineNotFound");
+			} else {
+				$res = banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoiceId, $line, $accountId, $paymentMode);
+				if (!empty($res['ok'])) {
+					banksyncRefreshImportCounters($db, $import->rowid);
+					$accountLabel = isset($accounts[$accountId]) ? $accounts[$accountId] : (string) $accountId;
+					$msg = $langs->trans("BankSyncPaymentCreated", $res['paymentRef'], $res['invoiceRef'], price($res['amount'], 0, '', 1, -1, -1, $conf->currency), $accountLabel);
+					if (!empty($res['paid'])) {
+						$msg .= ' '.$langs->trans("BankSyncInvoiceMarkedPaid", $res['invoiceRef']);
+					}
+					setEventMessages($msg, null, 'mesgs');
+				} else {
+					$error++;
+					$errors[] = $res['error'];
+				}
+			}
+		}
+
+		if ($error && !empty($errors)) {
+			setEventMessages(null, $errors, 'errors');
+		}
+		header('Location: '.$_SERVER['PHP_SELF'].'?id='.$id.'&tab='.$tab.'&token='.newToken());
+		exit;
 	}
 
-	if ($error && !empty($errors)) {
-		setEventMessages(null, $errors, 'errors');
+	// Mass action on the Open invoices list: pay every selected invoice from its
+	// unique matching bank line. Invoices without exactly one candidate are skipped.
+	if ($tab == 'invoices' && $user->rights->banksync->import->write && GETPOST('massaction', 'alpha') == 'linkpayment') {
+		$toSelect = GETPOST('toselect', 'array:int');
+		$accountId = (int) $import->fk_bank_account;
+
+		$paymentMode = trim((string) getDolGlobalString('BANKSYNC_PAYMENT_MODE', 'VIR'));
+		if ($paymentMode == '') {
+			$paymentMode = 'VIR';
+		}
+		$paymentModeId = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
+		if ($paymentModeId <= 0 && $paymentMode != 'VIR') {
+			$paymentMode = 'VIR';
+			$paymentModeId = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
+		}
+
+		$done = 0;
+		$skipped = 0;
+		$failed = 0;
+		if (!empty($toSelect) && $accountId > 0 && $paymentModeId > 0) {
+			foreach ($toSelect as $invSel) {
+				$invSel = (int) $invSel;
+				if ($invSel <= 0) {
+					continue;
+				}
+				// Open customer/supplier invoice with its remaining amount.
+				$remCustomer = "(f.total_ttc - COALESCE((SELECT SUM(pf.amount) FROM ".MAIN_DB_PREFIX."paiement_facture as pf WHERE pf.fk_facture = f.rowid), 0))";
+				$remSupplier = "(f.total_ttc - COALESCE((SELECT SUM(pf.amount) FROM ".MAIN_DB_PREFIX."paiementfourn_facturefourn as pf WHERE pf.fk_facturefourn = f.rowid), 0))";
+				$sqlInv = "SELECT f.rowid as id, f.ref, ".$remCustomer." as remaining, 'customer' as itype FROM ".MAIN_DB_PREFIX."facture as f";
+				$sqlInv .= " WHERE f.rowid = ".((int) $invSel)." AND f.entity = ".((int) $conf->entity)." AND f.fk_statut = 1 AND f.paye = 0";
+				$sqlInv .= " UNION ALL";
+				$sqlInv .= " SELECT f.rowid as id, f.ref, ".$remSupplier." as remaining, 'supplier' as itype FROM ".MAIN_DB_PREFIX."facture_fourn as f";
+				$sqlInv .= " WHERE f.rowid = ".((int) $invSel)." AND f.entity = ".((int) $conf->entity)." AND f.fk_statut = 1 AND f.paye = 0";
+				$resInv = $db->query($sqlInv);
+				$invObj = $resInv ? $db->fetch_object($resInv) : null;
+				if ($resInv) {
+					$db->free($resInv);
+				}
+				if (!$invObj || abs((float) $invObj->remaining) <= 0.005) {
+					continue;
+				}
+
+				// Bank lines of this import with exactly the remaining amount,
+				// not already matched to another invoice.
+				$sqlCand = "SELECT rowid, date_op, amount, description, counterparty_name FROM ".MAIN_DB_PREFIX."banksync_line";
+				$sqlCand .= " WHERE fk_import = ".((int) $import->rowid)." AND entity = ".((int) $conf->entity)." AND status <> 'ignored'";
+				$sqlCand .= " AND ABS(ABS(amount) - ".sprintf('%.5F', abs((float) $invObj->remaining)).") < 0.01";
+				$sqlCand .= " AND NOT (match_type = 'invoice' AND match_id > 0 AND match_id <> ".((int) $invSel).")";
+				$sqlCand .= " ORDER BY date_op ASC";
+				$resCand = $db->query($sqlCand);
+				$cands = array();
+				while ($resCand && ($o = $db->fetch_object($resCand))) {
+					$cands[] = $o;
+				}
+				if ($resCand) {
+					$db->free($resCand);
+				}
+				if (count($cands) != 1) {
+					$skipped++;
+					continue;
+				}
+				$resPay = banksyncCreatePayment($db, $conf, $user, $langs, $invObj->itype, $invObj->id, $cands[0], $accountId, $paymentMode);
+				if (!empty($resPay['ok'])) {
+					$done++;
+				} else {
+					$failed++;
+					$errors[] = $invObj->ref.': '.$resPay['error'];
+				}
+			}
+		}
+		banksyncRefreshImportCounters($db, $import->rowid);
+		if ($done > 0) {
+			setEventMessages($langs->trans("BankSyncMassPaid", $done), null, 'mesgs');
+		}
+		if ($skipped > 0) {
+			setEventMessages($langs->trans("BankSyncMassSkipped", $skipped), null, 'warnings');
+		}
+		if ($failed > 0) {
+			setEventMessages(null, $errors, 'errors');
+		}
+		header('Location: '.$_SERVER['PHP_SELF'].'?id='.$id.'&tab=invoices&token='.newToken());
+		exit;
 	}
-	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$id.'&tab='.$tab.'&token='.newToken());
-	exit;
-}
 
 if ($action == 'ignore' && $user->rights->banksync->import->write) {
 	$lineId = GETPOST('lineid', 'int');
@@ -589,6 +551,166 @@ function banksyncRefreshImportCounters($db, $importId)
 	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_import SET nb_verified = ".((int) $counts['verified']).", nb_suggested = ".((int) $counts['suggested']).", nb_discrepancy = ".((int) $counts['discrepancy']).", nb_transfer = ".((int) $counts['transfer']).", nb_ignored = ".((int) $counts['ignored']);
 	$sql .= " WHERE rowid = ".((int) $importId);
 	$db->query($sql);
+}
+
+/**
+ * Create a payment for an invoice from a bank line, link it to the bank
+ * account, mark the invoice paid when fully covered and record the match
+ * on the bank line. Everything runs inside its own transaction.
+ *
+ * @param DoliDB    $db          Database handler
+ * @param Conf      $conf        Conf object
+ * @param User      $user        User object
+ * @param Translate $langs       Lang object
+ * @param string    $invoiceType 'customer' or 'supplier'
+ * @param int       $invoiceId   Invoice id (facture or facture_fourn)
+ * @param object    $line        Bank line (rowid, date_op, amount, description, counterparty_name)
+ * @param int       $accountId   Bank account id
+ * @param string    $paymentMode Payment mode code (c_paiement.code, e.g. VIR)
+ * @return array ok, paymentId, paymentRef, invoiceRef, paid, amount, error
+ */
+function banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoiceId, $line, $accountId, $paymentMode)
+{
+	$result = array('ok' => false, 'paymentId' => 0, 'paymentRef' => '', 'invoiceRef' => '', 'paid' => false, 'amount' => 0.0, 'error' => '');
+
+	$db->begin();
+
+	if ($invoiceType == 'customer') {
+		require_once DOL_DOCUMENT_ROOT.'/compta/paiement/class/paiement.class.php';
+		require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
+
+		$facture = new Facture($db);
+		if ($facture->fetch($invoiceId) <= 0) {
+			$db->rollback();
+			$result['error'] = $langs->trans("BankSyncErrorInvoiceNotFound");
+			return $result;
+		}
+		$amount = abs((float) $line->amount);
+
+		$paiement = new Paiement($db);
+		$paiement->datepaye = $db->jdate($line->date_op);
+		$paiement->amounts = array($invoiceId => $amount);
+		$paiement->multicurrency_amounts = array();
+		$paiement->num_payment = '';
+		$paiement->paiementcode = $paymentMode;
+		$paiement->paiementid = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
+		$paiement->note = '[BankSync] '.dol_trunc($line->counterparty_name.' '.$line->description, 80);
+
+		$paymentId = $paiement->create($user, 0);
+		if ($paymentId < 0) {
+			$db->rollback();
+			$result['error'] = $langs->trans("BankSyncErrorPaymentFailed").': '.$paiement->error;
+			return $result;
+		}
+		$bankRes = $paiement->addPaymentToBank($user, 'payment', 'BankSync '.$facture->ref, $accountId, '', '');
+		if ($bankRes < 0) {
+			$db->rollback();
+			$result['error'] = $langs->trans("BankSyncErrorBankLinkFailed").': '.$paiement->error;
+			return $result;
+		}
+
+		$paidTotal = 0.0;
+		$resPaid = $db->query("SELECT SUM(amount) as total FROM ".MAIN_DB_PREFIX."paiement_facture WHERE fk_facture = ".((int) $invoiceId));
+		if ($resPaid) {
+			$o = $db->fetch_object($resPaid);
+			$paidTotal = $o && $o->total !== null ? (float) $o->total : 0.0;
+			$db->free($resPaid);
+		}
+		$invoicePaid = false;
+		if ($paidTotal >= (float) $facture->total_ttc - 0.005 && $facture->statut == 1) {
+			if ($facture->set_paid($user) < 0) {
+				$db->rollback();
+				$result['error'] = $langs->trans("BankSyncErrorSetPaidFailed").': '.$facture->error;
+				return $result;
+			}
+			$invoicePaid = true;
+		}
+	} else {
+		require_once DOL_DOCUMENT_ROOT.'/fourn/class/paiementfourn.class.php';
+		require_once DOL_DOCUMENT_ROOT.'/fourn/class/fournisseur.facture.class.php';
+
+		$facture = new FactureFournisseur($db);
+		if ($facture->fetch($invoiceId) <= 0) {
+			$db->rollback();
+			$result['error'] = $langs->trans("BankSyncErrorInvoiceNotFound");
+			return $result;
+		}
+		$amount = abs((float) $line->amount);
+
+		$paiement = new PaiementFourn($db);
+		$paiement->datepaye = $db->jdate($line->date_op);
+		$paiement->amounts = array($invoiceId => $amount);
+		$paiement->num_payment = '';
+		$paiement->paiementcode = $paymentMode;
+		$paiement->paiementid = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
+		$paiement->note = '[BankSync] '.dol_trunc($line->counterparty_name.' '.$line->description, 80);
+
+		$paymentId = $paiement->create($user, 0);
+		if ($paymentId < 0) {
+			$db->rollback();
+			$result['error'] = $langs->trans("BankSyncErrorPaymentFailed").': '.$paiement->error;
+			return $result;
+		}
+		$bankRes = $paiement->addPaymentToBank($user, 'payment_supplier', 'BankSync '.$facture->ref, $accountId, '', '');
+		if ($bankRes < 0) {
+			$db->rollback();
+			$result['error'] = $langs->trans("BankSyncErrorBankLinkFailed").': '.$paiement->error;
+			return $result;
+		}
+
+		$paidTotal = 0.0;
+		$resPaid = $db->query("SELECT SUM(amount) as total FROM ".MAIN_DB_PREFIX."paiementfourn_facturefourn WHERE fk_facturefourn = ".((int) $invoiceId));
+		if ($resPaid) {
+			$o = $db->fetch_object($resPaid);
+			$paidTotal = $o && $o->total !== null ? (float) $o->total : 0.0;
+			$db->free($resPaid);
+		}
+		$invoicePaid = false;
+		if ($paidTotal >= (float) $facture->total_ttc - 0.005 && $facture->statut == 1) {
+			if ($facture->set_paid($user) < 0) {
+				$db->rollback();
+				$result['error'] = $langs->trans("BankSyncErrorSetPaidFailed").': '.$facture->error;
+				return $result;
+			}
+			$invoicePaid = true;
+		}
+	}
+
+	// Record the match on the bank line.
+	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'verified', match_type = 'invoice', match_id = ".((int) $invoiceId).", match_label = 'payment_".((int) $paymentId)."'";
+	$sql .= " WHERE rowid = ".((int) $line->rowid);
+	$db->query($sql);
+
+	$db->commit();
+
+	// PaiementFourn::create() does not set ->ref, fall back to the payment id.
+	$result['ok'] = true;
+	$result['paymentId'] = (int) $paymentId;
+	$result['paymentRef'] = !empty($paiement->ref) ? $paiement->ref : (string) $paymentId;
+	$result['invoiceRef'] = $facture->ref;
+	$result['paid'] = $invoicePaid;
+	$result['amount'] = $amount;
+	return $result;
+}
+
+/**
+ * Print the JS that submits the list form when a column-chooser checkbox
+ * changes. Dolibarr 22.0.3 only updates the hidden selectedfields input but
+ * never submits, so the list would only extend after the next manual search.
+ * The change event fires after the component's own click handler has updated
+ * the hidden input, so the POST carries the new column list.
+ *
+ * @return void
+ */
+function banksyncColumnChooserAutoSubmit()
+{
+	print '<script nonce="'.getNonce().'">
+jQuery(document).ready(function () {
+	jQuery(".multiselectcheckboxselectedfields input[type=\'checkbox\']").on("change", function () {
+		jQuery(this).parents("form:first").submit();
+	});
+});
+</script>';
 }
 
 /**
@@ -994,7 +1116,8 @@ if ($tab == 'transfer') {
 	$dateTolerance = (int) getDolGlobalString('BANKSYNC_DATE_TOLERANCE', 3);
 
 	$selectedfields = $form->multiSelectArrayWithCheckbox('selectedfields', $arrayfields, $varpage);
-	$massactionbutton = $form->selectMassAction('', array('verify' => $langs->trans("BankSyncMassVerify"), 'ignore' => $langs->trans("BankSyncMassIgnore")));
+	banksyncColumnChooserAutoSubmit();
+	$massactionbutton = $form->selectMassAction('', array('verify' => $langs->trans("BankSyncMassVerify"), 'ignore' => $langs->trans("BankSyncMassIgnore")), 1);
 
 	print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'" id="transferlistform">';
 	print '<input type="hidden" name="token" value="'.newToken().'">';
@@ -1336,6 +1459,8 @@ if ($tab == 'invoices') {
 	}
 
 	$selectedfields = $form->multiSelectArrayWithCheckbox('selectedfields', $arrayfields, $varpage);
+	banksyncColumnChooserAutoSubmit();
+	$massactionbutton = $form->selectMassAction('', array('linkpayment' => $langs->trans("BankSyncLinkPayment")), 1);
 
 	print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'" id="invoicesform">';
 	print '<input type="hidden" name="token" value="'.newToken().'">';
@@ -1346,12 +1471,13 @@ if ($tab == 'invoices') {
 	print '<input type="hidden" name="sortorder" value="'.$sortorder.'">';
 	print '<input type="hidden" name="page" value="'.$page.'">';
 
-	print_barre_liste($langs->trans("BankSyncTabInvoices"), $page, $_SERVER['PHP_SELF'], $param, $sortfield, $sortorder, '', $num, $nbtotalofrecords, 'bill', 0, '', '', $limit);
+	print_barre_liste($langs->trans("BankSyncTabInvoices"), $page, $_SERVER['PHP_SELF'], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'bill', 0, '', '', $limit);
 
 	print '<div class="div-table-responsive">';
 	print '<table class="tagtable nobottomiftotal liste">';
 
 	print '<tr class="liste_titre">';
+	print '<td class="checkforselect"></td>';
 	foreach (array('t.ref', 't.nom', 't.itype', 't.datef', 't.total_ttc', 't.remaining') as $fkey) {
 		if (!empty($arrayfields[$fkey]['checked'])) {
 			$moreattrib = in_array($fkey, array('t.total_ttc', 't.remaining')) ? 'class="right"' : '';
@@ -1366,6 +1492,7 @@ if ($tab == 'invoices') {
 
 	// Filter row
 	print '<tr class="liste_titre_filter">';
+	print '<td class="liste_titre"></td>';
 	if (!empty($arrayfields['t.ref']['checked'])) {
 		print '<td class="liste_titre"><input type="text" class="flat maxwidth75" name="search_sall" value="'.dol_escape_htmltag($searchSall).'" title="'.dol_escape_htmltag($langs->trans("Search")).'"></td>';
 	}
@@ -1403,9 +1530,10 @@ if ($tab == 'invoices') {
 	$form->showFilterButtons();
 	print '</td>';
 	print '</tr>';
+	$form->showCheckAddButtons('checkforselect', 1);
 
 	if (empty($invoiceRows)) {
-		print '<tr class="oddeven"><td colspan="8" class="opacity70">'.$langs->trans("BankSyncNoOpenInvoices").'</td></tr>';
+		print '<tr class="oddeven"><td colspan="9" class="opacity70">'.$langs->trans("BankSyncNoOpenInvoices").'</td></tr>';
 	} else {
 		foreach ($invoiceRows as $inv) {
 			// Bank lines usable for this invoice: not already matched to
@@ -1423,6 +1551,7 @@ if ($tab == 'invoices') {
 			}
 
 			print '<tr class="oddeven">';
+			print '<td class="checkforselect"><input type="checkbox" class="flat checkforselect" name="toselect[]" value="'.$inv->id.'"></td>';
 			if (!empty($arrayfields['t.ref']['checked'])) {
 				$cardUrl = dol_buildpath($inv->itype == 'customer' ? '/compta/facture/card.php' : '/fourn/facture/card.php', 1).'?id='.$inv->id;
 				$typeBadge = $inv->itype == 'customer' ? '<span class="badge badge-success" title="'.dol_escape_htmltag($langs->trans("Customer")).'">C</span>' : '<span class="badge badge-warning" title="'.dol_escape_htmltag($langs->trans("Supplier")).'">S</span>';

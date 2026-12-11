@@ -128,3 +128,5 @@ BankSyncSelectLine=Sélectionner une ligne bancaire
 BankSyncNotSet=Non défini
 BankSyncWithPayment=A un paiement possible
 BankSyncWithoutPayment=Aucun paiement possible
+BankSyncMassPaid=%s facture(s) payée(s) avec une ligne bancaire correspondante.
+BankSyncMassSkipped=%s facture(s) ignorée(s) (aucune ou plusieurs lignes bancaires correspondantes).

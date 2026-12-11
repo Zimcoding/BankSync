@@ -128,3 +128,5 @@ BankSyncSelectLine=Select bank line
 BankSyncNotSet=Not set
 BankSyncWithPayment=Has possible payment(s)
 BankSyncWithoutPayment=No possible payment
+BankSyncMassPaid=%s invoice(s) paid with a matching bank line.
+BankSyncMassSkipped=%s invoice(s) skipped (no or several matching bank lines).
