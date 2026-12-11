@@ -86,16 +86,30 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      created and the invoice is not changed.
    - Resolve *Discrepancies* by picking the invoice manually, or mark them as
      bank fees.
-   - **Transfers** get a dedicated comparison list in Dolibarr list style:
-     paired Out/In movements are shown next to each other, and next to every
-     statement line is the linked Dolibarr document (invoice, payment or bank
-     movement) with its amount and note. Source columns are grouped under
-     "Bank statement" and "Dolibarr document" headers; similarities are
-     highlighted (shared name tokens are bolded, plus badges for matching
-     amounts, date distance and name similarity). Transfers keep the closest
-     Dolibarr document link found by the matcher, and you can attach an
-     invoice manually via **Link invoice** for comparison. **Verify transfer**
-     only marks the pair as reviewed — no payment is created.
+   - **Transfers** get a dedicated comparison list built with the standard
+     Dolibarr list machinery: sortable columns, a filter row (free-text
+     search, amount search, paired/unpaired/linked/unlinked), a column
+     chooser, pagination and **mass actions** (select lines with the
+     checkboxes, then *Verify selected* or *Ignore selected*). Paired Out/In
+     movements are kept next to each other by the default sort, and next to
+     every statement line is the linked Dolibarr document with its **amount**,
+     **thirdparty** and **note**. The note column also shows the bank account
+     of the movement and the real linked records of the bank line (from
+     `llx_bank_url`, e.g. the actual payment), with core labels such as
+     `(CustomerInvoicePayment)` translated. Similarities are highlighted
+     (shared name tokens are bolded, plus badges for matching amounts, date
+     distance and name similarity). Transfers keep the closest Dolibarr
+     document link found by the matcher, and you can attach an invoice
+     manually via **Link invoice** for comparison. **Verify transfer** only
+     marks the line as reviewed — no payment is created.
+   - The **Open invoices** tab lists every open customer and supplier invoice
+     (with its remaining amount) together with the bank lines of this import
+     that could pay it: lines whose amount matches the remaining amount are
+     shown as candidates with a one-click **Link payment** button (creates
+     the payment, links it to the bank account and marks the invoice paid
+     when fully covered). If no amount matches, any other line can be linked
+     from a dropdown. The tab is a standard Dolibarr list too (sorting,
+     filters, column chooser, pagination).
    - Check the *Payments not on statement* tab for Dolibarr payments missing
      from the statement (orphans).
 

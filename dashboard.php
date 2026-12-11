@@ -25,10 +25,13 @@ if (!$user->rights->banksync->import->read) {
 	accessforbidden();
 }
 
+require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
+$form = new Form($db);
+
 $action = GETPOST('action', 'alpha');
 $id = GETPOST('id', 'int');
 $tab = GETPOST('tab', 'alpha') ? GETPOST('tab', 'alpha') : 'suggested';
-if (!in_array($tab, array('verified', 'suggested', 'discrepancy', 'transfer', 'orphans'))) {
+if (!in_array($tab, array('verified', 'suggested', 'discrepancy', 'transfer', 'invoices', 'orphans'))) {
 	$tab = 'suggested';
 }
 
@@ -274,7 +277,9 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 
 if ($action == 'ignore' && $user->rights->banksync->import->write) {
 	$lineId = GETPOST('lineid', 'int');
-	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'ignored', match_type = null, match_id = 0 WHERE rowid = ".((int) $lineId)." AND entity = ".((int) $conf->entity);
+	// Ignore the line and clear any transfer pairing with its partner line.
+	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'ignored', match_type = null, match_id = 0, match_label = '', match_score = 0, transfer_pair = NULL WHERE rowid = ".((int) $lineId)." AND entity = ".((int) $conf->entity);
+	$db->query("UPDATE ".MAIN_DB_PREFIX."banksync_line SET transfer_pair = NULL WHERE transfer_pair = ".((int) $lineId)." AND entity = ".((int) $conf->entity));
 	if ($db->query($sql)) {
 		setEventMessages($langs->trans("BankSyncLineIgnored"), null, 'mesgs');
 	} else {
@@ -313,6 +318,36 @@ if ($action == 'linktransfer' && $user->rights->banksync->import->write) {
 		} else {
 			setEventMessages(null, array($db->lasterror()), 'errors');
 		}
+	}
+	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$id.'&tab=transfer&token='.newToken());
+	exit;
+}
+
+if ($tab == 'transfer' && $user->rights->banksync->import->write && in_array(GETPOST('massaction', 'alpha'), array('verify', 'ignore'))) {
+	// Mass actions from the checkboxes of the standard transfer list.
+	$massAction = GETPOST('massaction', 'alpha');
+	$toSelect = GETPOST('toselect', 'array:int');
+	$done = 0;
+	if (!empty($toSelect)) {
+		foreach ($toSelect as $selId) {
+			$selId = (int) $selId;
+			if ($selId <= 0) {
+				continue;
+			}
+			if ($massAction == 'ignore') {
+				$db->query("UPDATE ".MAIN_DB_PREFIX."banksync_line SET transfer_pair = NULL WHERE transfer_pair = ".$selId." AND entity = ".((int) $conf->entity));
+				$db->query("UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'ignored', match_type = null, match_id = 0, match_label = '', match_score = 0, transfer_pair = NULL WHERE rowid = ".$selId." AND entity = ".((int) $conf->entity)." AND status = 'transfer'");
+			} else {
+				$db->query("UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'verified' WHERE rowid = ".$selId." AND entity = ".((int) $conf->entity)." AND status = 'transfer'");
+			}
+			$done++;
+		}
+	}
+	if ($done > 0) {
+		banksyncRefreshImportCounters($db, $import->rowid);
+		setEventMessages($langs->trans("BankSyncMassDone", $done), null, 'mesgs');
+	} else {
+		setEventMessages($langs->trans("BankSyncNoLinesSelected"), null, 'warnings');
 	}
 	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$id.'&tab=transfer&token='.newToken());
 	exit;
@@ -386,7 +421,7 @@ print '</div>';
 
 $lineFields = "l.rowid, l.date_op, l.amount, l.description, l.reference, l.counterparty_name, l.counterparty_account, l.movement_type, l.match_type, l.match_id, l.match_label, l.match_score, l.transfer_pair";
 
-function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $mode)
+function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $mode, $docInfo = array())
 {
 	$amountClass = $line->amount >= 0 ? 'amount-payment' : 'amount-debit';
 	$invoiceOptions = array();
@@ -400,17 +435,34 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 	print '<td>'.dol_escape_htmltag(dol_trunc($line->counterparty_name, 30)).'<br><span class="opacity70">'.dol_escape_htmltag(dol_trunc($line->description, 60)).'</span></td>';
 
 	print '<td>';
-	if (!empty($line->match_type)) {
-		$url = '';
-		if ($line->match_type == 'invoice') {
-			$url = dol_buildpath('/compta/facture/card.php', 1).'?id='.$line->match_id;
-		} elseif ($line->match_type == 'bank') {
-			$url = dol_buildpath('/compta/bank/line.php', 1).'?rowid='.$line->match_id;
-		} elseif ($line->match_type == 'payment') {
-			$url = dol_buildpath('/compta/paiement/card.php', 1).'?id='.$line->match_id;
+	if (!empty($line->match_type) && $line->match_type != 'transfer') {
+		$docKey = $line->match_type.'_'.$line->match_id;
+		$doc = isset($docInfo[$docKey]) ? $docInfo[$docKey] : null;
+		if ($doc) {
+			// Rich document info: source badge, ref, thirdparty and note.
+			print '<span class="badge badge-info" title="'.dol_escape_htmltag($langs->trans("BankSyncDolibarrSide")).'">'.dol_escape_htmltag($doc['typelabel']).'</span> ';
+			print '<a href="'.$doc['url'].'" target="_blank">'.dol_escape_htmltag($doc['ref']).'</a>';
+			if ($doc['name'] != '') {
+				print '<br>'.dol_escape_htmltag(dol_trunc($doc['name'], 40));
+			}
+			if ($doc['note'] != '') {
+				print '<br><span class="opacity70">'.dol_escape_htmltag(dol_trunc(banksyncTranslateLabel($doc['note']), 80)).'</span>';
+			}
+		} else {
+			// Fallback: link on the stored match label (translated if it is a core key).
+			$url = '';
+			if ($line->match_type == 'invoice') {
+				$url = dol_buildpath('/compta/facture/card.php', 1).'?id='.$line->match_id;
+			} elseif ($line->match_type == 'bank') {
+				$url = dol_buildpath('/compta/bank/line.php', 1).'?rowid='.$line->match_id;
+			} elseif ($line->match_type == 'payment') {
+				$url = dol_buildpath('/compta/paiement/card.php', 1).'?id='.$line->match_id;
+			} elseif ($line->match_type == 'payment_supplier') {
+				$url = dol_buildpath('/fourn/paiement/card.php', 1).'?id='.$line->match_id;
+			}
+			$label = banksyncTranslateLabel($line->match_label != '' ? $line->match_label : $line->match_type.' '.$line->match_id);
+			print ($url ? '<a href="'.$url.'" target="_blank">'.dol_escape_htmltag($label).'</a>' : dol_escape_htmltag($label));
 		}
-		$label = $line->match_type.' '.($line->match_label != '' ? $line->match_label : $line->match_id);
-		print ($url ? '<a href="'.$url.'" target="_blank">'.dol_escape_htmltag($label).'</a>' : dol_escape_htmltag($label));
 		print ' <span class="badge badge-info">'.round($line->match_score).'%</span>';
 	} elseif ($line->transfer_pair > 0) {
 		print '<span class="badge badge-primary">'.$langs->trans("BankSyncTransferPair").'</span>';
@@ -471,6 +523,52 @@ $tabsDef = array(
 	'suggested' => array('sql' => "l.status = 'suggested'", 'mode' => 'suggested'),
 	'discrepancy' => array('sql' => "l.status = 'discrepancy'", 'mode' => 'discrepancy'),
 );
+
+/**
+ * Translate core bank line labels like "(CustomerInvoicePayment)" into the
+ * current language, so a payment source is readable instead of a raw key.
+ *
+ * @param string $label Raw label
+ * @return string
+ */
+function banksyncTranslateLabel($label)
+{
+	global $langs;
+
+	$label = (string) $label;
+	if (preg_match('/^\(([^)]+)\)$/', $label, $m)) {
+		$translated = $langs->trans($m[1]);
+		if ($translated != '' && $translated != $m[1]) {
+			return $translated;
+		}
+		return $m[1];
+	}
+	return $label;
+}
+
+/**
+ * Recompute the status counters of an import from its lines.
+ *
+ * @param DoliDB $db       Database handler
+ * @param int    $importId Import id
+ * @return void
+ */
+function banksyncRefreshImportCounters($db, $importId)
+{
+	$counts = array('verified' => 0, 'suggested' => 0, 'discrepancy' => 0, 'transfer' => 0, 'ignored' => 0);
+	$resCount = $db->query("SELECT status, COUNT(*) as nb FROM ".MAIN_DB_PREFIX."banksync_line WHERE fk_import = ".((int) $importId)." GROUP BY status");
+	if ($resCount) {
+		while ($o = $db->fetch_object($resCount)) {
+			if (isset($counts[$o->status])) {
+				$counts[$o->status] = (int) $o->nb;
+			}
+		}
+		$db->free($resCount);
+	}
+	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_import SET nb_verified = ".((int) $counts['verified']).", nb_suggested = ".((int) $counts['suggested']).", nb_discrepancy = ".((int) $counts['discrepancy']).", nb_transfer = ".((int) $counts['transfer']).", nb_ignored = ".((int) $counts['ignored']);
+	$sql .= " WHERE rowid = ".((int) $importId);
+	$db->query($sql);
+}
 
 /**
  * Sort transfer lines so paired Out/In lines sit next to each other,
@@ -590,7 +688,9 @@ function banksyncLoadDocInfo($db, $lines)
 					'date' => $db->jdate($obj->datef),
 					'note' => (string) $obj->note_private,
 					'url' => dol_buildpath('/compta/facture/card.php', 1).'?id='.$obj->rowid,
-				);
+				'account' => '',
+				'links' => array(),
+			);
 			}
 			$db->free($resql);
 		}
@@ -609,27 +709,39 @@ function banksyncLoadDocInfo($db, $lines)
 					'date' => $db->jdate($obj->datef),
 					'note' => (string) $obj->note_private,
 					'url' => dol_buildpath('/fourn/facture/card.php', 1).'?id='.$obj->rowid,
-				);
+				'account' => '',
+				'links' => array(),
+			);
 			}
 			$db->free($resql);
 		}
 	}
 
 	if (!empty($ids['payment'])) {
-		$sql = "SELECT p.rowid, p.ref, p.amount, p.datep, p.note";
+		$sql = "SELECT p.rowid, p.ref, p.amount, p.datep, p.note, GROUP_CONCAT(DISTINCT s.nom) as socnames, GROUP_CONCAT(DISTINCT f.ref) as invrefs";
 		$sql .= " FROM ".MAIN_DB_PREFIX."paiement as p";
+		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."paiement_facture as pf ON pf.fk_paiement = p.rowid";
+		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."facture as f ON f.rowid = pf.fk_facture";
+		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."societe as s ON s.rowid = f.fk_soc";
 		$sql .= " WHERE p.rowid IN (".implode(',', array_map('intval', array_unique($ids['payment']))).")";
+		$sql .= " GROUP BY p.rowid";
 		$resql = $db->query($sql);
 		if ($resql) {
 			while ($obj = $db->fetch_object($resql)) {
+				$note = (string) $obj->note;
+				if ($obj->invrefs != '') {
+					$note = trim($note.' ('.$obj->invrefs.')');
+				}
 				$docInfo['payment_'.$obj->rowid] = array(
 					'typelabel' => $langs->trans("BankSyncDocPayment"),
 					'ref' => (string) $obj->ref,
-					'name' => '',
+					'name' => (string) $obj->socnames,
 					'amount' => (float) $obj->amount,
 					'date' => $db->jdate($obj->datep),
-					'note' => (string) $obj->note,
+					'note' => $note,
 					'url' => dol_buildpath('/compta/paiement/card.php', 1).'?id='.$obj->rowid,
+					'account' => '',
+					'links' => array(),
 				);
 			}
 			$db->free($resql);
@@ -637,20 +749,30 @@ function banksyncLoadDocInfo($db, $lines)
 	}
 
 	if (!empty($ids['payment_supplier'])) {
-		$sql = "SELECT p.rowid, p.ref, p.amount, p.datep, p.note";
+		$sql = "SELECT p.rowid, p.ref, p.amount, p.datep, p.note, GROUP_CONCAT(DISTINCT s.nom) as socnames, GROUP_CONCAT(DISTINCT f.ref) as invrefs";
 		$sql .= " FROM ".MAIN_DB_PREFIX."paiementfourn as p";
+		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."paiementfourn_facturefourn as pf ON pf.fk_paiementfourn = p.rowid";
+		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."facture_fourn as f ON f.rowid = pf.fk_facturefourn";
+		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."societe as s ON s.rowid = f.fk_soc";
 		$sql .= " WHERE p.rowid IN (".implode(',', array_map('intval', array_unique($ids['payment_supplier']))).")";
+		$sql .= " GROUP BY p.rowid";
 		$resql = $db->query($sql);
 		if ($resql) {
 			while ($obj = $db->fetch_object($resql)) {
+				$note = (string) $obj->note;
+				if ($obj->invrefs != '') {
+					$note = trim($note.' ('.$obj->invrefs.')');
+				}
 				$docInfo['payment_supplier_'.$obj->rowid] = array(
 					'typelabel' => $langs->trans("BankSyncDocPayment"),
 					'ref' => (string) $obj->ref,
-					'name' => '',
+					'name' => (string) $obj->socnames,
 					'amount' => (float) $obj->amount,
 					'date' => $db->jdate($obj->datep),
-					'note' => (string) $obj->note,
+					'note' => $note,
 					'url' => dol_buildpath('/fourn/paiement/card.php', 1).'?id='.$obj->rowid,
+					'account' => '',
+					'links' => array(),
 				);
 			}
 			$db->free($resql);
@@ -658,20 +780,39 @@ function banksyncLoadDocInfo($db, $lines)
 	}
 
 	if (!empty($ids['bank'])) {
-		$sql = "SELECT b.rowid, b.label, b.amount, b.dateo";
+		$bankIds = implode(',', array_map('intval', array_unique($ids['bank'])));
+		$sql = "SELECT b.rowid, b.label, b.amount, b.dateo, ba.label as accountname";
 		$sql .= " FROM ".MAIN_DB_PREFIX."bank as b";
-		$sql .= " WHERE b.rowid IN (".implode(',', array_map('intval', array_unique($ids['bank']))).")";
+		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."bank_account as ba ON ba.rowid = b.fk_account";
+		$sql .= " WHERE b.rowid IN (".$bankIds.")";
 		$resql = $db->query($sql);
 		if ($resql) {
 			while ($obj = $db->fetch_object($resql)) {
 				$docInfo['bank_'.$obj->rowid] = array(
 					'typelabel' => $langs->trans("BankSyncDocBank"),
 					'ref' => '#'.$obj->rowid,
-					'name' => '',
+					'name' => (string) $obj->accountname,
 					'amount' => (float) $obj->amount,
 					'date' => $db->jdate($obj->dateo),
 					'note' => (string) $obj->label,
 					'url' => dol_buildpath('/compta/bank/line.php', 1).'?rowid='.$obj->rowid,
+					'account' => (string) $obj->accountname,
+					'links' => array(),
+				);
+			}
+			$db->free($resql);
+		}
+		// The links stored on the bank line (payment, thirdparty, ...) show the real source.
+		$sql = "SELECT bu.fk_bank, bu.url, bu.label, bu.type";
+		$sql .= " FROM ".MAIN_DB_PREFIX."bank_url as bu";
+		$sql .= " WHERE bu.fk_bank IN (".$bankIds.")";
+		$resql = $db->query($sql);
+		if ($resql) {
+			while ($obj = $db->fetch_object($resql)) {
+				$docInfo['bank_'.$obj->fk_bank]['links'][] = array(
+					'url' => (string) $obj->url,
+					'label' => banksyncTranslateLabel($obj->label),
+					'type' => (string) $obj->type,
 				);
 			}
 			$db->free($resql);
@@ -683,6 +824,7 @@ function banksyncLoadDocInfo($db, $lines)
 
 $def = isset($tabsDef[$tab]) ? $tabsDef[$tab] : null;
 if ($def !== null) {
+	$tabLines = array();
 	$sql = "SELECT ".$lineFields;
 	$sql .= " FROM ".MAIN_DB_PREFIX."banksync_line as l";
 	$sql .= " WHERE l.fk_import = ".((int) $import->rowid)." AND l.entity = ".((int) $conf->entity)." AND ".$def['sql'];
@@ -690,6 +832,14 @@ if ($def !== null) {
 	$sql .= " LIMIT 1000";
 
 	$resql = $db->query($sql);
+	if ($resql) {
+		while ($line = $db->fetch_object($resql)) {
+			$tabLines[] = $line;
+		}
+		$db->free($resql);
+	}
+	$docInfo = banksyncLoadDocInfo($db, $tabLines);
+
 	print '<div class="div-table-responsive">';
 	print '<table class="noborder centpercent">';
 	print '<tr class="liste_titre">';
@@ -700,35 +850,114 @@ if ($def !== null) {
 	print '<th class="right">'.$langs->trans("BankSyncActions").'</th>';
 	print '</tr>';
 
-	$found = false;
-	if ($resql) {
-		while ($line = $db->fetch_object($resql)) {
-			$found = true;
-			banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $def['mode']);
-		}
-		$db->free($resql);
-	}
-	if (!$found) {
+	if (empty($tabLines)) {
 		print '<tr class="oddeven"><td colspan="5" class="opacity70">'.$langs->trans("BankSyncNoLines").'</td></tr>';
+	} else {
+		foreach ($tabLines as $line) {
+			banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $def['mode'], $docInfo);
+		}
 	}
 	print '</table></div>';
 }
 
+
 if ($tab == 'transfer') {
-	// Transfer review: bank statement side and Dolibarr document side by side.
-	$transferLines = array();
-	$sql = "SELECT ".$lineFields;
+	// Transfer review as a standard Dolibarr list: filters, sorting, column
+	// chooser, pagination and mass actions, with the linked Dolibarr document
+	// (amount, thirdparty, note, bank links) next to every bank line.
+	$arrayfields = array(
+		'l.date_op' => array('label' => 'Date', 'checked' => 1),
+		'l.counterparty_name' => array('label' => 'BankSyncCounterparty', 'checked' => 1),
+		'l.amount' => array('label' => 'Amount', 'checked' => 1),
+		'l.reference' => array('label' => 'Ref', 'checked' => 1),
+		'd.doc' => array('label' => 'BankSyncDocLinked', 'checked' => 1),
+		'd.docamount' => array('label' => 'BankSyncDocAmount', 'checked' => 1),
+		'd.docnote' => array('label' => 'BankSyncNote', 'checked' => 1),
+		'd.compare' => array('label' => 'BankSyncCompare', 'checked' => 1),
+	);
+	$sortableFields = array('l.date_op', 'l.counterparty_name', 'l.amount', 'l.reference');
+
+	$varpage = $_SERVER['PHP_SELF'];
+	if (GETPOST('formfilteraction', 'alpha') == 'listafterchangingselectedfields') {
+		$tabparam = array();
+		$tabparam['MAIN_SELECTEDFIELDS_'.$varpage] = GETPOST('selectedfields', 'alpha');
+		dol_set_user_param($db, $conf, $user, $tabparam);
+	}
+
+	$limit = GETPOST('limit', 'int') ? GETPOST('limit', 'int') : (empty($conf->liste_limit) ? 25 : $conf->liste_limit);
+	$sortfield = GETPOST('sortfield', 'aZ09comma');
+	$sortorder = GETPOST('sortorder', 'aZ09comma');
+	if (!in_array($sortfield, $sortableFields)) {
+		// Default sort keeps the Out/In lines of a transfer pair adjacent.
+		$sortfield = 'l.pairgroup';
+		$sortorder = 'ASC';
+	}
+	$page = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone', 'int') - 1) : GETPOST('page', 'int');
+	if ($page < 0) {
+		$page = 0;
+	}
+	$offset = $limit * $page;
+
+	$searchSall = trim(GETPOST('search_sall', 'alpha'));
+	$searchAmount = trim(GETPOST('search_amount', 'alpha'));
+	$searchState = GETPOST('search_state', 'alpha');
+	$param = '&id='.$id;
+	if ($searchSall != '') {
+		$param .= '&search_sall='.urlencode($searchSall);
+	}
+	if ($searchAmount != '') {
+		$param .= '&search_amount='.urlencode($searchAmount);
+	}
+	if ($searchState != '') {
+		$param .= '&search_state='.urlencode($searchState);
+	}
+
+	// Keeps the paired Out/In lines of a transfer adjacent, unpaired lines last.
+	$pairGroupSql = "CASE WHEN l.transfer_pair > 0 AND l.transfer_pair < l.rowid THEN l.transfer_pair WHEN l.transfer_pair > 0 THEN l.rowid ELSE 10000000 + l.rowid END";
+
+	$sqlWhere = "l.fk_import = ".((int) $import->rowid)." AND l.entity = ".((int) $conf->entity)." AND l.status = 'transfer'";
+	if ($searchSall != '') {
+		$like = "'%".$db->escape($searchSall)."%'";
+		$sqlWhere .= " AND (l.counterparty_name LIKE ".$like." OR l.description LIKE ".$like." OR l.reference LIKE ".$like." OR l.counterparty_account LIKE ".$like." OR l.match_label LIKE ".$like.")";
+	}
+	if ($searchAmount != '') {
+		$searchAmountSql = (float) str_replace(',', '.', preg_replace('/[^0-9,\.]/', '', $searchAmount));
+		$sqlWhere .= " AND ABS(l.amount) >= ".($searchAmountSql - 0.005)." AND ABS(l.amount) <= ".($searchAmountSql + 0.005);
+	}
+	if ($searchState == 'paired') {
+		$sqlWhere .= " AND l.transfer_pair > 0";
+	} elseif ($searchState == 'unpaired') {
+		$sqlWhere .= " AND (l.transfer_pair IS NULL OR l.transfer_pair = 0)";
+	} elseif ($searchState == 'linked') {
+		$sqlWhere .= " AND l.match_id > 0";
+	} elseif ($searchState == 'unlinked') {
+		$sqlWhere .= " AND (l.match_id IS NULL OR l.match_id = 0)";
+	}
+
+	// Total number of records for the pagination bar.
+	$sqlCount = "SELECT COUNT(*) as nb FROM ".MAIN_DB_PREFIX."banksync_line as l WHERE ".$sqlWhere;
+	$nbtotalofrecords = 0;
+	$resCount = $db->query($sqlCount);
+	if ($resCount) {
+		$objCount = $db->fetch_object($resCount);
+		$nbtotalofrecords = $objCount ? (int) $objCount->nb : 0;
+		$db->free($resCount);
+	}
+
+	$sql = "SELECT ".$pairGroupSql." as pairgroup, ".$lineFields;
 	$sql .= " FROM ".MAIN_DB_PREFIX."banksync_line as l";
-	$sql .= " WHERE l.fk_import = ".((int) $import->rowid)." AND l.entity = ".((int) $conf->entity)." AND l.status = 'transfer'";
-	$sql .= " ORDER BY l.date_op, l.rowid";
+	$sql .= " WHERE ".$sqlWhere;
+	$sql .= " ORDER BY ".$sortfield.' '.$sortorder.", l.rowid ASC";
+	$sql .= $db->plimit($limit + 1, $offset);
 	$resql = $db->query($sql);
+	$transferLines = array();
 	if ($resql) {
 		while ($line = $db->fetch_object($resql)) {
 			$transferLines[] = $line;
 		}
 		$db->free($resql);
 	}
-	usort($transferLines, 'banksyncTransferSort');
+	$num = count($transferLines);
 
 	$docInfo = banksyncLoadDocInfo($db, $transferLines);
 
@@ -740,117 +969,461 @@ if ($tab == 'transfer') {
 
 	$dateTolerance = (int) getDolGlobalString('BANKSYNC_DATE_TOLERANCE', 3);
 
+	$selectedfields = $form->multiSelectArrayWithCheckbox('selectedfields', $arrayfields, $varpage);
+	$massactionbutton = $form->selectMassAction('', array('verify' => $langs->trans("BankSyncMassVerify"), 'ignore' => $langs->trans("BankSyncMassIgnore")));
+
+	print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'" id="transferlistform">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="formfilteraction" value="listafterchangingselectedfields">';
+	print '<input type="hidden" name="action" value="massaction">';
+	print '<input type="hidden" name="id" value="'.$id.'">';
+	print '<input type="hidden" name="tab" value="transfer">';
+	print '<input type="hidden" name="sortfield" value="'.$sortfield.'">';
+	print '<input type="hidden" name="sortorder" value="'.$sortorder.'">';
+	print '<input type="hidden" name="page" value="'.$page.'">';
+
+	print_barre_liste($langs->trans("BankSyncTransferList"), $page, $_SERVER['PHP_SELF'], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'bank', 0, '', '', $limit);
+
 	print '<div class="div-table-responsive">';
-	print '<table class="noborder centpercent">';
+	print '<table class="tagtable nobottomiftotal liste">';
+
 	print '<tr class="liste_titre">';
-	print '<th rowspan="2">'.$langs->trans("Date").'</th>';
-	print '<th colspan="3" class="center">'.img_picto('', 'bank', 'class="pictofixedwidth"').$langs->trans("BankSyncStatementSide").'</th>';
-	print '<th colspan="3" class="center">'.img_picto('', 'bill', 'class="pictofixedwidth"').$langs->trans("BankSyncDolibarrSide").'</th>';
-	print '<th rowspan="2">'.$langs->trans("BankSyncCompare").'</th>';
-	print '<th rowspan="2" class="right">'.$langs->trans("BankSyncActions").'</th>';
-	print '</tr>';
-	print '<tr class="liste_titre">';
-	print '<th>'.$langs->trans("BankSyncCounterparty").' / '.$langs->trans("BankSyncNote").'</th>';
-	print '<th class="right">'.$langs->trans("Amount").'</th>';
-	print '<th>'.$langs->trans("Ref").'</th>';
-	print '<th>'.$langs->trans("BankSyncMatch").'</th>';
-	print '<th class="right">'.$langs->trans("Amount").'</th>';
-	print '<th>'.$langs->trans("BankSyncNote").'</th>';
-	print '</tr>';
-
-	$found = false;
-	foreach ($transferLines as $line) {
-		$found = true;
-		$docKey = (string) $line->match_type.'_'.$line->match_id;
-		$doc = ($line->match_type && $line->match_type != 'transfer' && isset($docInfo[$docKey])) ? $docInfo[$docKey] : null;
-		$docName = $doc ? $doc['name'] : '';
-
-		print '<tr class="oddeven">';
-
-		// Date + direction of the transfer
-		print '<td class="nowraponall">'.dol_print_date($line->date_op, 'day').'<br>';
-		if ($line->transfer_pair > 0) {
-			print '<span class="badge badge-primary" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferPair")).'">'.($line->amount < 0 ? $langs->trans("BankSyncTransferOut") : $langs->trans("BankSyncTransferIn")).'</span>';
-		} else {
-			print '<span class="badge badge-warning" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferUnpaired")).'">'.$langs->trans("BankSyncUnpaired").'</span>';
-		}
-		print '</td>';
-
-		// Bank statement side: counterparty (shared tokens bolded) + statement note
-		print '<td>'.banksyncHighlightCommon($line->counterparty_name, $docName);
-		print '<br><span class="opacity70">'.dol_escape_htmltag(dol_trunc($line->description, 120)).'</span></td>';
-
-		// Bank statement amount
-		print '<td class="right '.($line->amount >= 0 ? 'amount-payment' : 'amount-debit').'">'.price($line->amount).'</td>';
-
-		// Bank statement reference / counterparty account
-		print '<td>'.dol_escape_htmltag($line->reference);
-		if ($line->counterparty_account != '') {
-			print '<br><span class="opacity70">'.dol_escape_htmltag($line->counterparty_account).'</span>';
-		}
-		print '</td>';
-
-		// Dolibarr side: source badge + document + thirdparty
-		if ($doc) {
-			print '<td><span class="badge badge-info" title="'.dol_escape_htmltag($langs->trans("BankSyncDolibarrSide")).'">'.dol_escape_htmltag($doc['typelabel']).'</span> ';
-			print '<a href="'.$doc['url'].'" target="_blank">'.dol_escape_htmltag($doc['ref']).'</a>';
-			if ($docName != '') {
-				print '<br>'.banksyncHighlightCommon($docName, $line->counterparty_name);
-			}
-			print '</td>';
-			print '<td class="right '.($doc['amount'] >= 0 ? 'amount-payment' : 'amount-debit').'">'.price($doc['amount']).'</td>';
-			print '<td class="opacity70">'.dol_escape_htmltag(dol_trunc($doc['note'], 120)).'</td>';
-		} else {
-			print '<td colspan="3" class="opacity70">'.$langs->trans("BankSyncNoDocLinked");
-			if ($user->rights->banksync->import->write && !empty($openInvoices)) {
-				print '<form style="display:inline" method="POST" action="'.$_SERVER['PHP_SELF'].'">';
-				print '<input type="hidden" name="token" value="'.newToken().'">';
-				print '<input type="hidden" name="action" value="linktransfer">';
-				print '<input type="hidden" name="id" value="'.$import->rowid.'">';
-				print '<input type="hidden" name="lineid" value="'.$line->rowid.'">';
-				print '<br><select name="docsel" class="flat maxwidth300"><option value="">-- '.$langs->trans("BankSyncSelectInvoice").' --</option>'.$linkOptions.'</select> ';
-				print '<input type="submit" class="button smallpaddingimp" value="'.$langs->trans("BankSyncLinkInvoice").'" title="'.dol_escape_htmltag($langs->trans("BankSyncLinkInvoiceHelp")).'">';
-				print '</form>';
-			}
-			print '</td>';
-		}
-
-		// Comparison badges
-		print '<td>';
-		if ($line->transfer_pair > 0) {
-			print '<span class="badge badge-primary" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferPair")).'">'.dol_escape_htmltag($langs->trans("BankSyncTransferPair")).'</span> ';
-		}
-		if ($doc) {
-			$diff = abs(abs((float) $line->amount) - abs((float) $doc['amount']));
-			if ($diff < 0.01) {
-				print '<span class="badge badge-success" title="'.dol_escape_htmltag($langs->trans("BankSyncAmountsMatch")).'">'.dol_escape_htmltag($langs->trans("BankSyncAmountsMatch")).'</span> ';
-			} else {
-				print '<span class="badge badge-warning" title="'.dol_escape_htmltag($langs->trans("BankSyncAmountDiff", price($diff))).'">'.dol_escape_htmltag($langs->trans("BankSyncAmountDiff", price($diff))).'</span> ';
-			}
-			$days = abs(strtotime($line->date_op) - (int) $doc['date']) / 86400;
-			$dayBadge = ($days <= $dateTolerance) ? 'badge-success' : 'badge-warning';
-			print '<span class="badge '.$dayBadge.'">±'.round($days).'d</span> ';
-			if (banksyncHasCommonToken($line->counterparty_name, $docName)) {
-				print '<span class="badge badge-success">'.dol_escape_htmltag($langs->trans("BankSyncNameSimilar")).'</span> ';
-			}
-			if ($line->match_score > 0) {
-				print '<span class="badge badge-info">'.round($line->match_score).'%</span>';
-			}
-		}
-		print '</td>';
-
-		// Actions
-		print '<td class="right">';
-		if ($user->rights->banksync->import->write) {
-			print '<a class="butAction smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=transfer&action=confirmsuggested&lineid='.$line->rowid.'&token='.newToken().'" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferVerifyHelp")).'">'.$langs->trans("BankSyncVerifyTransfer").'</a> ';
-			print '<a class="butActionDelete smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=transfer&action=ignore&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncIgnore").'</a>';
-		}
-		print '</td></tr>';
+	print '<td class="checkforselect"></td>';
+	if (!empty($arrayfields['l.date_op']['checked'])) {
+		print_liste_field_titre($arrayfields['l.date_op']['label'], $_SERVER['PHP_SELF'], 'l.date_op', '', $param, '', $sortfield, $sortorder);
 	}
-	if (!$found) {
-		print '<tr class="oddeven"><td colspan="9" class="opacity70">'.$langs->trans("BankSyncNoLines").'</td></tr>';
+	if (!empty($arrayfields['l.counterparty_name']['checked'])) {
+		print_liste_field_titre($arrayfields['l.counterparty_name']['label'], $_SERVER['PHP_SELF'], 'l.counterparty_name', '', $param, '', $sortfield, $sortorder);
+	}
+	if (!empty($arrayfields['l.amount']['checked'])) {
+		print_liste_field_titre($arrayfields['l.amount']['label'], $_SERVER['PHP_SELF'], 'l.amount', '', $param, 'class="right"', $sortfield, $sortorder);
+	}
+	if (!empty($arrayfields['l.reference']['checked'])) {
+		print_liste_field_titre($arrayfields['l.reference']['label'], $_SERVER['PHP_SELF'], 'l.reference', '', $param, '', $sortfield, $sortorder);
+	}
+	if (!empty($arrayfields['d.doc']['checked'])) {
+		print_liste_field_titre($arrayfields['d.doc']['label'], $_SERVER['PHP_SELF'], '', '', $param, '', $sortfield, $sortorder);
+	}
+	if (!empty($arrayfields['d.docamount']['checked'])) {
+		print_liste_field_titre($arrayfields['d.docamount']['label'], $_SERVER['PHP_SELF'], '', '', $param, 'class="right"', $sortfield, $sortorder);
+	}
+	if (!empty($arrayfields['d.docnote']['checked'])) {
+		print_liste_field_titre($arrayfields['d.docnote']['label'], $_SERVER['PHP_SELF'], '', '', $param, '', $sortfield, $sortorder);
+	}
+	if (!empty($arrayfields['d.compare']['checked'])) {
+		print_liste_field_titre($arrayfields['d.compare']['label'], $_SERVER['PHP_SELF'], '', '', $param, '', $sortfield, $sortorder);
+	}
+	print '<th class="liste_titre right actioncolumn">'.$selectedfields.'</th>';
+	print '</tr>';
+
+	// Filter row
+	print '<tr class="liste_titre_filter">';
+	print '<td class="liste_titre"></td>';
+	if (!empty($arrayfields['l.date_op']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['l.counterparty_name']['checked'])) {
+		print '<td class="liste_titre"><input type="text" class="flat maxwidth100" name="search_sall" value="'.dol_escape_htmltag($searchSall).'" title="'.dol_escape_htmltag($langs->trans("Search")).'"></td>';
+	}
+	if (!empty($arrayfields['l.amount']['checked'])) {
+		print '<td class="liste_titre right"><input type="text" class="flat maxwidth75" name="search_amount" value="'.dol_escape_htmltag($searchAmount).'" title="'.dol_escape_htmltag($langs->trans("Amount")).'"></td>';
+	}
+	if (!empty($arrayfields['l.reference']['checked'])) {
+		print '<td class="liste_titre">';
+		print '<select class="flat" name="search_state">';
+		print '<option value=""></option>';
+		print '<option value="paired"'.($searchState == 'paired' ? ' selected' : '').'>'.$langs->trans("BankSyncTransferPair").'</option>';
+		print '<option value="unpaired"'.($searchState == 'unpaired' ? ' selected' : '').'>'.$langs->trans("BankSyncUnpaired").'</option>';
+		print '<option value="linked"'.($searchState == 'linked' ? ' selected' : '').'>'.$langs->trans("BankSyncLinked").'</option>';
+		print '<option value="unlinked"'.($searchState == 'unlinked' ? ' selected' : '').'>'.$langs->trans("BankSyncUnlinked").'</option>';
+		print '</select>';
+		print '</td>';
+	}
+	if (!empty($arrayfields['d.doc']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['d.docamount']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['d.docnote']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['d.compare']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	print '<td class="liste_titre right actioncolumn">';
+	$form->showFilterButtons();
+	print '</td>';
+	print '</tr>';
+	$form->showCheckAddButtons('checkforselect', 1);
+
+	if (empty($transferLines)) {
+		print '<tr class="oddeven"><td colspan="10" class="opacity70">'.$langs->trans("BankSyncNoLines").'</td></tr>';
+	} else {
+		foreach ($transferLines as $line) {
+			$docKey = (string) $line->match_type.'_'.$line->match_id;
+			$doc = ($line->match_type && $line->match_type != 'transfer' && isset($docInfo[$docKey])) ? $docInfo[$docKey] : null;
+			$docName = $doc ? $doc['name'] : '';
+
+			print '<tr class="oddeven">';
+
+			print '<td class="checkforselect"><input type="checkbox" class="flat checkforselect" name="toselect[]" value="'.$line->rowid.'"></td>';
+
+			// Date + direction of the transfer
+			if (!empty($arrayfields['l.date_op']['checked'])) {
+				print '<td class="nowraponall">'.dol_print_date($line->date_op, 'day').'<br>';
+				if ($line->transfer_pair > 0) {
+					print '<span class="badge badge-primary" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferPair")).'">'.($line->amount < 0 ? $langs->trans("BankSyncTransferOut") : $langs->trans("BankSyncTransferIn")).'</span>';
+				} else {
+					print '<span class="badge badge-warning" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferUnpaired")).'">'.$langs->trans("BankSyncUnpaired").'</span>';
+				}
+				print '</td>';
+			}
+
+			// Bank statement side: counterparty + communication, shared tokens bolded
+			if (!empty($arrayfields['l.counterparty_name']['checked'])) {
+				print '<td>'.banksyncHighlightCommon($line->counterparty_name, $docName);
+				print '<br><span class="opacity70">'.dol_escape_htmltag(dol_trunc($line->description, 120)).'</span></td>';
+			}
+
+			// Bank statement amount
+			if (!empty($arrayfields['l.amount']['checked'])) {
+				print '<td class="right '.($line->amount >= 0 ? 'amount-payment' : 'amount-debit').'">'.price($line->amount).'</td>';
+			}
+
+			// Bank statement reference / counterparty account
+			if (!empty($arrayfields['l.reference']['checked'])) {
+				print '<td>'.dol_escape_htmltag($line->reference);
+				if ($line->counterparty_account != '') {
+					print '<br><span class="opacity70">'.dol_escape_htmltag($line->counterparty_account).'</span>';
+				}
+				print '</td>';
+			}
+
+			// Dolibarr document: source badge + ref + thirdparty (or link form)
+			if (!empty($arrayfields['d.doc']['checked'])) {
+				if ($doc) {
+					print '<td><span class="badge badge-info" title="'.dol_escape_htmltag($langs->trans("BankSyncDolibarrSide")).'">'.dol_escape_htmltag($doc['typelabel']).'</span> ';
+					print '<a href="'.$doc['url'].'" target="_blank">'.dol_escape_htmltag($doc['ref']).'</a>';
+					if ($docName != '') {
+						print '<br>'.banksyncHighlightCommon($docName, $line->counterparty_name);
+					}
+					print '</td>';
+				} else {
+					print '<td><span class="opacity70">'.$langs->trans("BankSyncUnlinked").'</span>';
+					if ($user->rights->banksync->import->write && !empty($openInvoices)) {
+						// GET-based link form (nested POST forms are not allowed
+						// inside the mass-action form of the list).
+						$selUrl = $_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=transfer&action=linktransfer&lineid='.$line->rowid.'&token='.newToken();
+						print '<br><select name="docsel'.$line->rowid.'" class="flat maxwidth300" onchange="window.location.href=\''.dol_escape_js($selUrl).'&docsel=\'+this.value">';
+						print '<option value="">-- '.$langs->trans("BankSyncSelectInvoice").' --</option>'.$linkOptions;
+						print '</select>';
+					}
+					print '</td>';
+				}
+			}
+
+			// Dolibarr document amount
+			if (!empty($arrayfields['d.docamount']['checked'])) {
+				if ($doc) {
+					print '<td class="right '.($doc['amount'] >= 0 ? 'amount-payment' : 'amount-debit').'">'.price($doc['amount']).'</td>';
+				} else {
+					print '<td></td>';
+				}
+			}
+
+			// Dolibarr document note + bank account + real source links
+			if (!empty($arrayfields['d.docnote']['checked'])) {
+				if ($doc) {
+					print '<td class="small">';
+					$docNote = banksyncTranslateLabel($doc['note']);
+					if ($docNote != '') {
+						print '<span class="opacity70">'.dol_escape_htmltag(dol_trunc($docNote, 90)).'</span>';
+					}
+					if (!empty($doc['account'])) {
+						print ($docNote != '' ? '<br>' : '').'<span class="opacity70">'.img_picto('', 'bank', 'class="pictofixedwidth"').dol_escape_htmltag($doc['account']).'</span>';
+					}
+					if (!empty($doc['links'])) {
+						foreach ($doc['links'] as $lnk) {
+							$lnkUrl = (strpos($lnk['url'], 'http') === 0 || strpos($lnk['url'], '/') === 0) ? $lnk['url'] : DOL_URL_ROOT.'/'.$lnk['url'];
+							print '<br><a href="'.$lnkUrl.'" target="_blank">'.dol_escape_htmltag(dol_trunc($lnk['label'], 50)).'</a>';
+						}
+					}
+					print '</td>';
+				} else {
+					print '<td></td>';
+				}
+			}
+
+			// Comparison badges
+			if (!empty($arrayfields['d.compare']['checked'])) {
+				print '<td>';
+				if ($line->transfer_pair > 0) {
+					print '<span class="badge badge-primary" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferPair")).'">'.dol_escape_htmltag($langs->trans("BankSyncTransferPair")).'</span> ';
+				}
+				if ($doc) {
+					$diff = abs(abs((float) $line->amount) - abs((float) $doc['amount']));
+					if ($diff < 0.01) {
+						print '<span class="badge badge-success" title="'.dol_escape_htmltag($langs->trans("BankSyncAmountsMatch")).'">'.dol_escape_htmltag($langs->trans("BankSyncAmountsMatch")).'</span> ';
+					} else {
+						print '<span class="badge badge-warning" title="'.dol_escape_htmltag($langs->trans("BankSyncAmountDiff", price($diff))).'">'.dol_escape_htmltag($langs->trans("BankSyncAmountDiff", price($diff))).'</span> ';
+					}
+					$days = abs(strtotime($line->date_op) - (int) $doc['date']) / 86400;
+					$dayBadge = ($days <= $dateTolerance) ? 'badge-success' : 'badge-warning';
+					print '<span class="badge '.$dayBadge.'">&plusmn;'.round($days).'d</span> ';
+					if (banksyncHasCommonToken($line->counterparty_name, $docName)) {
+						print '<span class="badge badge-success">'.dol_escape_htmltag($langs->trans("BankSyncNameSimilar")).'</span> ';
+					}
+					if ($line->match_score > 0) {
+						print '<span class="badge badge-info">'.round($line->match_score).'%</span>';
+					}
+				}
+				print '</td>';
+			}
+
+			// Actions
+			print '<td class="right actioncolumn">';
+			if ($user->rights->banksync->import->write) {
+				print '<a class="butAction smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=transfer&action=confirmsuggested&lineid='.$line->rowid.'&token='.newToken().'" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferVerifyHelp")).'">'.$langs->trans("BankSyncVerifyTransfer").'</a> ';
+				print '<a class="butActionDelete smallpaddingimp" href="'.$_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=transfer&action=ignore&lineid='.$line->rowid.'&token='.newToken().'">'.$langs->trans("BankSyncIgnore").'</a>';
+			}
+			print '</td></tr>';
+		}
 	}
 	print '</table></div>';
+	print '</form>';
+}
+
+if ($tab == 'invoices') {
+	// All open invoices with the bank lines of this import that could pay them.
+	$arrayfields = array(
+		't.ref' => array('label' => 'Ref', 'checked' => 1),
+		't.nom' => array('label' => 'ThirdParty', 'checked' => 1),
+		't.itype' => array('label' => 'Type', 'checked' => 1),
+		't.datef' => array('label' => 'Date', 'checked' => 1),
+		't.total_ttc' => array('label' => 'Amount', 'checked' => 1),
+		't.remaining' => array('label' => 'BankSyncRemaining', 'checked' => 1),
+		't.candidates' => array('label' => 'BankSyncPossiblePayments', 'checked' => 1),
+	);
+	$sortableFields = array('t.ref', 't.nom', 't.itype', 't.datef', 't.total_ttc', 't.remaining', 't.id');
+
+	$varpage = $_SERVER['PHP_SELF'];
+	if (GETPOST('formfilteraction', 'alpha') == 'listafterchangingselectedfields') {
+		$tabparam = array();
+		$tabparam['MAIN_SELECTEDFIELDS_'.$varpage] = GETPOST('selectedfields', 'alpha');
+		dol_set_user_param($db, $conf, $user, $tabparam);
+	}
+
+	$limit = GETPOST('limit', 'int') ? GETPOST('limit', 'int') : (empty($conf->liste_limit) ? 25 : $conf->liste_limit);
+	$sortfield = GETPOST('sortfield', 'aZ09comma');
+	$sortorder = GETPOST('sortorder', 'aZ09comma');
+	if (!in_array($sortfield, $sortableFields)) {
+		$sortfield = 't.datef';
+		$sortorder = 'DESC';
+	}
+	$page = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone', 'int') - 1) : GETPOST('page', 'int');
+	if ($page < 0) {
+		$page = 0;
+	}
+	$offset = $limit * $page;
+
+	$searchSall = trim(GETPOST('search_sall', 'alpha'));
+	$searchType = GETPOST('search_type', 'alpha');
+	$param = '&id='.$id;
+	if ($searchSall != '') {
+		$param .= '&search_sall='.urlencode($searchSall);
+	}
+	if ($searchType != '') {
+		$param .= '&search_type='.urlencode($searchType);
+	}
+
+	// Remaining amount per invoice, computed in SQL over both invoice types.
+	$remCustomer = "(f.total_ttc - COALESCE((SELECT SUM(pf.amount) FROM ".MAIN_DB_PREFIX."paiement_facture as pf WHERE pf.fk_facture = f.rowid), 0))";
+	$remSupplier = "(f.total_ttc - COALESCE((SELECT SUM(pf.amount) FROM ".MAIN_DB_PREFIX."paiementfourn_facturefourn as pf WHERE pf.fk_facturefourn = f.rowid), 0))";
+	$unionSql = "SELECT f.rowid as id, f.ref, f.total_ttc, f.datef, s.nom, 'customer' as itype, ".$remCustomer." as remaining";
+	$unionSql .= " FROM ".MAIN_DB_PREFIX."facture as f LEFT JOIN ".MAIN_DB_PREFIX."societe as s ON s.rowid = f.fk_soc";
+	$unionSql .= " WHERE f.entity = ".((int) $conf->entity)." AND f.fk_statut = 1 AND f.paye = 0";
+	$unionSql .= " UNION ALL";
+	$unionSql .= " SELECT f.rowid as id, f.ref, f.total_ttc, f.datef, s.nom, 'supplier' as itype, ".$remSupplier." as remaining";
+	$unionSql .= " FROM ".MAIN_DB_PREFIX."facture_fourn as f LEFT JOIN ".MAIN_DB_PREFIX."societe as s ON s.rowid = f.fk_soc";
+	$unionSql .= " WHERE f.entity = ".((int) $conf->entity)." AND f.fk_statut = 1 AND f.paye = 0";
+
+	$whereT = "1";
+	if ($searchSall != '') {
+		$like = "'%".$db->escape($searchSall)."%'";
+		$whereT .= " AND (t.ref LIKE ".$like." OR t.nom LIKE ".$like.")";
+	}
+	if ($searchType == 'customer' || $searchType == 'supplier') {
+		$whereT .= " AND t.itype = '".$db->escape($searchType)."'";
+	}
+
+	$sqlCount = "SELECT COUNT(*) as nb FROM (".$unionSql.") as t WHERE ".$whereT;
+	$nbtotalofrecords = 0;
+	$resCount = $db->query($sqlCount);
+	if ($resCount) {
+		$objCount = $db->fetch_object($resCount);
+		$nbtotalofrecords = $objCount ? (int) $objCount->nb : 0;
+		$db->free($resCount);
+	}
+
+	$sql = "SELECT * FROM (".$unionSql.") as t WHERE ".$whereT;
+	$sql .= " ORDER BY ".$sortfield.' '.$sortorder.", t.id ASC";
+	$sql .= $db->plimit($limit + 1, $offset);
+	$resql = $db->query($sql);
+	$invoiceRows = array();
+	if ($resql) {
+		while ($obj = $db->fetch_object($resql)) {
+			$invoiceRows[] = $obj;
+		}
+		$db->free($resql);
+	}
+	$num = count($invoiceRows);
+
+	// All non-ignored bank lines of this import, used to find candidates.
+	$allLines = array();
+	$sqlL = "SELECT ".$lineFields;
+	$sqlL .= " FROM ".MAIN_DB_PREFIX."banksync_line as l";
+	$sqlL .= " WHERE l.fk_import = ".((int) $import->rowid)." AND l.entity = ".((int) $conf->entity)." AND l.status != 'ignored'";
+	$sqlL .= " ORDER BY l.date_op DESC";
+	$resL = $db->query($sqlL);
+	if ($resL) {
+		while ($obj = $db->fetch_object($resL)) {
+			$allLines[] = $obj;
+		}
+		$db->free($resL);
+	}
+
+	$selectedfields = $form->multiSelectArrayWithCheckbox('selectedfields', $arrayfields, $varpage);
+
+	print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'" id="invoicesform">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="formfilteraction" value="listafterchangingselectedfields">';
+	print '<input type="hidden" name="id" value="'.$id.'">';
+	print '<input type="hidden" name="tab" value="invoices">';
+	print '<input type="hidden" name="sortfield" value="'.$sortfield.'">';
+	print '<input type="hidden" name="sortorder" value="'.$sortorder.'">';
+	print '<input type="hidden" name="page" value="'.$page.'">';
+
+	print_barre_liste($langs->trans("BankSyncTabInvoices"), $page, $_SERVER['PHP_SELF'], $param, $sortfield, $sortorder, '', $num, $nbtotalofrecords, 'bill', 0, '', '', $limit);
+
+	print '<div class="div-table-responsive">';
+	print '<table class="tagtable nobottomiftotal liste">';
+
+	print '<tr class="liste_titre">';
+	foreach (array('t.ref', 't.nom', 't.itype', 't.datef', 't.total_ttc', 't.remaining') as $fkey) {
+		if (!empty($arrayfields[$fkey]['checked'])) {
+			$moreattrib = in_array($fkey, array('t.total_ttc', 't.remaining')) ? 'class="right"' : '';
+			print_liste_field_titre($arrayfields[$fkey]['label'], $_SERVER['PHP_SELF'], $fkey, '', $param, $moreattrib, $sortfield, $sortorder);
+		}
+	}
+	if (!empty($arrayfields['t.candidates']['checked'])) {
+		print_liste_field_titre($arrayfields['t.candidates']['label'], $_SERVER['PHP_SELF'], '', '', $param, '', $sortfield, $sortorder);
+	}
+	print '<th class="liste_titre right actioncolumn">'.$selectedfields.'</th>';
+	print '</tr>';
+
+	// Filter row
+	print '<tr class="liste_titre_filter">';
+	if (!empty($arrayfields['t.ref']['checked'])) {
+		print '<td class="liste_titre"><input type="text" class="flat maxwidth75" name="search_sall" value="'.dol_escape_htmltag($searchSall).'" title="'.dol_escape_htmltag($langs->trans("Search")).'"></td>';
+	}
+	if (!empty($arrayfields['t.nom']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['t.itype']['checked'])) {
+		print '<td class="liste_titre">';
+		print '<select class="flat" name="search_type">';
+		print '<option value=""></option>';
+		print '<option value="customer"'.($searchType == 'customer' ? ' selected' : '').'>'.$langs->trans("Customer").'</option>';
+		print '<option value="supplier"'.($searchType == 'supplier' ? ' selected' : '').'>'.$langs->trans("Supplier").'</option>';
+		print '</select>';
+		print '</td>';
+	}
+	if (!empty($arrayfields['t.datef']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['t.total_ttc']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['t.remaining']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['t.candidates']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	print '<td class="liste_titre right actioncolumn">';
+	$form->showFilterButtons();
+	print '</td>';
+	print '</tr>';
+
+	if (empty($invoiceRows)) {
+		print '<tr class="oddeven"><td colspan="8" class="opacity70">'.$langs->trans("BankSyncNoOpenInvoices").'</td></tr>';
+	} else {
+		foreach ($invoiceRows as $inv) {
+			// Bank lines usable for this invoice: not already matched to
+			// another invoice. Candidates: same absolute amount as remaining.
+			$usable = array();
+			$candidates = array();
+			foreach ($allLines as $l) {
+				if ($l->match_type == 'invoice' && (int) $l->match_id > 0 && (int) $l->match_id != (int) $inv->id) {
+					continue;
+				}
+				$usable[] = $l;
+				if (abs(abs((float) $l->amount) - abs((float) $inv->remaining)) < 0.01) {
+					$candidates[] = $l;
+				}
+			}
+
+			print '<tr class="oddeven">';
+			if (!empty($arrayfields['t.ref']['checked'])) {
+				$cardUrl = dol_buildpath($inv->itype == 'customer' ? '/compta/facture/card.php' : '/fourn/facture/card.php', 1).'?id='.$inv->id;
+				$typeBadge = $inv->itype == 'customer' ? '<span class="badge badge-success" title="'.dol_escape_htmltag($langs->trans("Customer")).'">C</span>' : '<span class="badge badge-warning" title="'.dol_escape_htmltag($langs->trans("Supplier")).'">S</span>';
+				print '<td class="nowraponall">'.$typeBadge.' <a href="'.$cardUrl.'" target="_blank">'.dol_escape_htmltag($inv->ref).'</a></td>';
+			}
+			if (!empty($arrayfields['t.nom']['checked'])) {
+				print '<td>'.dol_escape_htmltag($inv->nom).'</td>';
+			}
+			if (!empty($arrayfields['t.itype']['checked'])) {
+				print '<td>'.($inv->itype == 'customer' ? $langs->trans("Customer") : $langs->trans("Supplier")).'</td>';
+			}
+			if (!empty($arrayfields['t.datef']['checked'])) {
+				print '<td class="nowraponall">'.dol_print_date($inv->datef, 'day').'</td>';
+			}
+			if (!empty($arrayfields['t.total_ttc']['checked'])) {
+				print '<td class="right">'.price($inv->total_ttc).'</td>';
+			}
+			if (!empty($arrayfields['t.remaining']['checked'])) {
+				print '<td class="right"><b>'.price($inv->remaining).'</b></td>';
+			}
+			if (!empty($arrayfields['t.candidates']['checked'])) {
+				print '<td>';
+				if (!empty($candidates) && $user->rights->banksync->import->write) {
+					foreach ($candidates as $cand) {
+						$linkUrl = $_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=invoices&action=updatepayment&lineid='.$cand->rowid.'&invoiceid='.$inv->id.'&invtype='.$inv->itype.'&accountid='.$import->fk_bank_account.'&token='.newToken();
+						print '<span class="badge badge-success">'.dol_print_date($cand->date_op, 'day').'</span> <b>'.price($cand->amount).'</b> '.dol_escape_htmltag(dol_trunc($cand->counterparty_name, 30));
+						print ' <a class="butAction smallpaddingimp" href="'.$linkUrl.'" title="'.dol_escape_htmltag($langs->trans("BankSyncUpdatePaymentHelp")).'">'.$langs->trans("BankSyncLinkPayment").'</a>';
+						print '<br>';
+					}
+				} elseif ($user->rights->banksync->import->write && !empty($usable)) {
+					print '<span class="opacity70">'.$langs->trans("BankSyncNoCandidates").'</span><br>';
+					$selUrl = $_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=invoices&action=updatepayment&invoiceid='.$inv->id.'&invtype='.$inv->itype.'&accountid='.$import->fk_bank_account.'&token='.newToken();
+					print '<select class="flat maxwidth300" onchange="window.location.href=\''.dol_escape_js($selUrl).'&lineid=\'+this.value">';
+					print '<option value="">-- '.$langs->trans("BankSyncSelectLine").' --</option>';
+					foreach ($usable as $u) {
+						print '<option value="'.$u->rowid.'">'.dol_print_date($u->date_op, 'day').' - '.price($u->amount).' - '.dol_escape_htmltag(dol_trunc($u->counterparty_name, 25)).'</option>';
+					}
+					print '</select>';
+				} elseif (empty($candidates)) {
+					print '<span class="opacity70">'.$langs->trans("BankSyncNoCandidates").'</span>';
+				}
+				print '</td>';
+			}
+			print '<td></td>';
+			print '</tr>';
+		}
+	}
+	print '</table></div>';
+	print '</form>';
 }
 
 if ($tab == 'orphans') {
