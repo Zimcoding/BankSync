@@ -86,6 +86,16 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      created and the invoice is not changed.
    - Resolve *Discrepancies* by picking the invoice manually, or mark them as
      bank fees.
+   - **Transfers** get a dedicated comparison list in Dolibarr list style:
+     paired Out/In movements are shown next to each other, and next to every
+     statement line is the linked Dolibarr document (invoice, payment or bank
+     movement) with its amount and note. Source columns are grouped under
+     "Bank statement" and "Dolibarr document" headers; similarities are
+     highlighted (shared name tokens are bolded, plus badges for matching
+     amounts, date distance and name similarity). Transfers keep the closest
+     Dolibarr document link found by the matcher, and you can attach an
+     invoice manually via **Link invoice** for comparison. **Verify transfer**
+     only marks the pair as reviewed — no payment is created.
    - Check the *Payments not on statement* tab for Dolibarr payments missing
      from the statement (orphans).
 

@@ -373,13 +373,28 @@ class BankSyncMatcher
 	 */
 	protected function classify($line, $invoiceIndex, $bankIndex, $paymentIndex)
 	{
-		if ($this->isTransfer($line)) {
-			return array('status' => 'transfer', 'match_type' => 'transfer', 'match_id' => 0, 'match_label' => '', 'match_score' => 100);
-		}
-
 		$amountKey = (string) round($line['amount'], 2);
 		$absKey = (string) round(abs($line['amount']), 2);
 		$best = null;
+
+		if ($this->isTransfer($line)) {
+			// Transfers keep their status but still carry the closest Dolibarr
+			// document (invoice, payment or bank movement) so the transfer
+			// review list can compare both sides.
+			$best = $this->pickBest($line, $this->candidatesFor($bankIndex, $amountKey, $absKey, $line['amount']), 'bank', $best);
+			$best = $this->pickBest($line, $this->candidatesFor($invoiceIndex, $absKey, $amountKey, $line['amount']), 'invoice', $best);
+			$best = $this->pickBest($line, $this->candidatesFor($paymentIndex, $amountKey, $absKey, $line['amount']), 'payment', $best);
+			if ($best !== null) {
+				return array(
+					'status' => 'transfer',
+					'match_type' => $best['type'],
+					'match_id' => $best['candidate']['id'],
+					'match_label' => $best['candidate']['label'],
+					'match_score' => $best['score'],
+				);
+			}
+			return array('status' => 'transfer', 'match_type' => 'transfer', 'match_id' => 0, 'match_label' => '', 'match_score' => 0);
+		}
 
 		$best = $this->pickBest($line, $this->candidatesFor($bankIndex, $amountKey, $absKey, $line['amount']), 'bank', $best);
 		$best = $this->pickBest($line, $this->candidatesFor($invoiceIndex, $absKey, $amountKey, $line['amount']), 'invoice', $best);
