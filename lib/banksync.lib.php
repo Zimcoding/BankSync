@@ -67,7 +67,7 @@ function banksyncImportPrepareHead($import)
  * @param  object $import Import row
  * @return array
  */
-function banksyncDashboardPrepareHead($import)
+function banksyncDashboardPrepareHead($import, $nbInvoices = '')
 {
 	global $langs;
 
@@ -79,7 +79,7 @@ function banksyncDashboardPrepareHead($import)
 		'suggested' => array('BankSyncTabSuggested', $import->nb_suggested),
 		'discrepancy' => array('BankSyncTabDiscrepancy', $import->nb_discrepancy),
 		'transfer' => array('BankSyncTabTransfer', $import->nb_transfer),
-		'invoices' => array('BankSyncTabInvoices', ''),
+		'invoices' => array('BankSyncTabInvoices', $nbInvoices),
 		'orphans' => array('BankSyncTabOrphans', ''),
 	);
 
