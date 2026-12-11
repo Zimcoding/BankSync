@@ -100,7 +100,9 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      (shared name tokens are bolded, plus badges for matching amounts, date
      distance and name similarity). Transfers keep the closest Dolibarr
      document link found by the matcher, and you can attach an invoice
-     manually via **Link invoice** for comparison. **Verify transfer** only
+     manually for comparison — the invoice picker is a **searchable combobox**
+     (type a ref, name or amount to find it, even with hundreds of invoices).
+     **Verify transfer** only
      marks the line as reviewed — no payment is created.
    - The **Open invoices** tab lists every open customer and supplier invoice
      (with its remaining amount) together with the bank lines of this import
@@ -108,8 +110,12 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      shown as candidates with a one-click **Link payment** button (creates
      the payment, links it to the bank account and marks the invoice paid
      when fully covered). If no amount matches, any other line can be linked
-     from a dropdown. The tab is a standard Dolibarr list too (sorting,
-     filters, column chooser, pagination).
+     from a dropdown (also a searchable combobox). The tab is a standard
+     Dolibarr list too (sorting, filters, column chooser, pagination) with
+     extra filters: customer/supplier, **remaining amount** and **only
+     invoices with/without a possible payment**.
+   - The dashboard tab badges (Verified/Suggested/... counts) are recomputed
+     at every page load, so they always reflect the real lines.
    - Check the *Payments not on statement* tab for Dolibarr payments missing
      from the statement (orphans).
 

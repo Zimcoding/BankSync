@@ -43,6 +43,13 @@ $sql .= " FROM ".MAIN_DB_PREFIX."banksync_import";
 $sql .= " WHERE rowid = ".((int) $id)." AND entity = ".((int) $conf->entity);
 $resql = $db->query($sql);
 $import = $resql ? $db->fetch_object($resql) : null;
+if ($import) {
+	// Recompute the status counters so the tab badges always match the actual
+	// lines (they can get stale after verify/ignore actions).
+	banksyncRefreshImportCounters($db, $import->rowid);
+	$resql = $db->query($sql);
+	$import = $resql ? $db->fetch_object($resql) : null;
+}
 if (!$import) {
 	// Opened without an import id (e.g. from the left menu) or with an unknown id:
 	// send the user to the imports list instead of an error page.
@@ -281,6 +288,7 @@ if ($action == 'ignore' && $user->rights->banksync->import->write) {
 	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'ignored', match_type = null, match_id = 0, match_label = '', match_score = 0, transfer_pair = NULL WHERE rowid = ".((int) $lineId)." AND entity = ".((int) $conf->entity);
 	$db->query("UPDATE ".MAIN_DB_PREFIX."banksync_line SET transfer_pair = NULL WHERE transfer_pair = ".((int) $lineId)." AND entity = ".((int) $conf->entity));
 	if ($db->query($sql)) {
+		banksyncRefreshImportCounters($db, $import->rowid);
 		setEventMessages($langs->trans("BankSyncLineIgnored"), null, 'mesgs');
 	} else {
 		setEventMessages(null, array($db->lasterror()), 'errors');
@@ -319,6 +327,7 @@ if ($action == 'linktransfer' && $user->rights->banksync->import->write) {
 			setEventMessages(null, array($db->lasterror()), 'errors');
 		}
 	}
+	banksyncRefreshImportCounters($db, $import->rowid);
 	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$id.'&tab=transfer&token='.newToken());
 	exit;
 }
@@ -357,6 +366,7 @@ if ($action == 'confirmsuggested' && $user->rights->banksync->import->write) {
 	$lineId = GETPOST('lineid', 'int');
 	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'verified' WHERE rowid = ".((int) $lineId)." AND entity = ".((int) $conf->entity)." AND status = 'suggested'";
 	if ($db->query($sql)) {
+		banksyncRefreshImportCounters($db, $import->rowid);
 		if ($tab == 'transfer') {
 			setEventMessages($langs->trans("BankSyncTransferVerified"), null, 'mesgs');
 		} else {
@@ -961,10 +971,11 @@ if ($tab == 'transfer') {
 
 	$docInfo = banksyncLoadDocInfo($db, $transferLines);
 
-	// Options for manually linking an invoice to a transfer.
-	$linkOptions = '';
+	// Options for manually linking an invoice to a transfer, rendered as a
+	// searchable combobox so it stays practical with hundreds of invoices.
+	$invoiceSelArray = array();
 	foreach ($openInvoices as $inv) {
-		$linkOptions .= '<option value="'.($inv->itype == 'customer' ? 'customer_' : 'supplier_').$inv->rowid.'">'.($inv->itype == 'customer' ? 'C' : 'S').' '.$inv->ref.' - '.dol_escape_htmltag($inv->socname).' - '.price($inv->total_ttc).'</option>';
+		$invoiceSelArray[($inv->itype == 'customer' ? 'customer_' : 'supplier_').$inv->rowid] = ($inv->itype == 'customer' ? 'C ' : 'S ').$inv->ref.' - '.$inv->socname.' - '.price($inv->total_ttc);
 	}
 
 	$dateTolerance = (int) getDolGlobalString('BANKSYNC_DATE_TOLERANCE', 3);
@@ -1113,11 +1124,11 @@ if ($tab == 'transfer') {
 					print '<td><span class="opacity70">'.$langs->trans("BankSyncUnlinked").'</span>';
 					if ($user->rights->banksync->import->write && !empty($openInvoices)) {
 						// GET-based link form (nested POST forms are not allowed
-						// inside the mass-action form of the list).
+						// inside the mass-action form of the list). Select2 makes
+						// the list searchable by ref, name or amount.
 						$selUrl = $_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=transfer&action=linktransfer&lineid='.$line->rowid.'&token='.newToken();
-						print '<br><select name="docsel'.$line->rowid.'" class="flat maxwidth300" onchange="window.location.href=\''.dol_escape_js($selUrl).'&docsel=\'+this.value">';
-						print '<option value="">-- '.$langs->trans("BankSyncSelectInvoice").' --</option>'.$linkOptions;
-						print '</select>';
+						print '<br>';
+						print $form->selectarray('docsel_'.$line->rowid, $invoiceSelArray, '', '-- '.$langs->trans("BankSyncSelectInvoice").' --', 0, 0, 'onchange="var v=this.value; if (v && v != \'-1\') { window.location.href=\''.dol_escape_js($selUrl).'&docsel=\'+v; }"', 0, 0, 0, '', 'maxwidth300', 1);
 					}
 					print '</td>';
 				}
@@ -1229,12 +1240,20 @@ if ($tab == 'invoices') {
 
 	$searchSall = trim(GETPOST('search_sall', 'alpha'));
 	$searchType = GETPOST('search_type', 'alpha');
+	$searchCand = GETPOST('search_cand', 'alpha');
+	$searchAmount = trim(GETPOST('search_amount', 'alpha'));
 	$param = '&id='.$id;
 	if ($searchSall != '') {
 		$param .= '&search_sall='.urlencode($searchSall);
 	}
 	if ($searchType != '') {
 		$param .= '&search_type='.urlencode($searchType);
+	}
+	if ($searchCand != '') {
+		$param .= '&search_cand='.urlencode($searchCand);
+	}
+	if ($searchAmount != '') {
+		$param .= '&search_amount='.urlencode($searchAmount);
 	}
 
 	// Remaining amount per invoice, computed in SQL over both invoice types.
@@ -1255,6 +1274,14 @@ if ($tab == 'invoices') {
 	}
 	if ($searchType == 'customer' || $searchType == 'supplier') {
 		$whereT .= " AND t.itype = '".$db->escape($searchType)."'";
+	}
+	if ($searchAmount != '') {
+		$searchAmountSql = (float) str_replace(',', '.', preg_replace('/[^0-9,\.]/', '', $searchAmount));
+		$whereT .= " AND ABS(t.remaining) >= ".($searchAmountSql - 0.005)." AND ABS(t.remaining) <= ".($searchAmountSql + 0.005);
+	}
+	if ($searchCand == 'with' || $searchCand == 'without') {
+		$candExists = "EXISTS (SELECT 1 FROM ".MAIN_DB_PREFIX."banksync_line as l2 WHERE l2.fk_import = ".((int) $import->rowid)." AND l2.entity = ".((int) $conf->entity)." AND l2.status <> 'ignored' AND NOT (l2.match_type = 'invoice' AND l2.match_id > 0 AND l2.match_id <> t.id) AND ABS(ABS(l2.amount) - ABS(t.remaining)) < 0.01)";
+		$whereT .= ($searchCand == 'with' ? " AND " : " AND NOT ").$candExists;
 	}
 
 	$sqlCount = "SELECT COUNT(*) as nb FROM (".$unionSql.") as t WHERE ".$whereT;
@@ -1343,13 +1370,19 @@ if ($tab == 'invoices') {
 		print '<td class="liste_titre"></td>';
 	}
 	if (!empty($arrayfields['t.total_ttc']['checked'])) {
-		print '<td class="liste_titre"></td>';
+		print '<td class="liste_titre right"><input type="text" class="flat maxwidth75" name="search_amount" value="'.dol_escape_htmltag($searchAmount).'" title="'.dol_escape_htmltag($langs->trans("Amount")).'"></td>';
 	}
 	if (!empty($arrayfields['t.remaining']['checked'])) {
 		print '<td class="liste_titre"></td>';
 	}
 	if (!empty($arrayfields['t.candidates']['checked'])) {
-		print '<td class="liste_titre"></td>';
+		print '<td class="liste_titre">';
+		print '<select class="flat" name="search_cand">';
+		print '<option value=""></option>';
+		print '<option value="with"'.($searchCand == 'with' ? ' selected' : '').'>'.$langs->trans("BankSyncWithPayment").'</option>';
+		print '<option value="without"'.($searchCand == 'without' ? ' selected' : '').'>'.$langs->trans("BankSyncWithoutPayment").'</option>';
+		print '</select>';
+		print '</td>';
 	}
 	print '<td class="liste_titre right actioncolumn">';
 	$form->showFilterButtons();
@@ -1407,12 +1440,11 @@ if ($tab == 'invoices') {
 				} elseif ($user->rights->banksync->import->write && !empty($usable)) {
 					print '<span class="opacity70">'.$langs->trans("BankSyncNoCandidates").'</span><br>';
 					$selUrl = $_SERVER['PHP_SELF'].'?id='.$import->rowid.'&tab=invoices&action=updatepayment&invoiceid='.$inv->id.'&invtype='.$inv->itype.'&accountid='.$import->fk_bank_account.'&token='.newToken();
-					print '<select class="flat maxwidth300" onchange="window.location.href=\''.dol_escape_js($selUrl).'&lineid=\'+this.value">';
-					print '<option value="">-- '.$langs->trans("BankSyncSelectLine").' --</option>';
+					$lineSelArray = array();
 					foreach ($usable as $u) {
-						print '<option value="'.$u->rowid.'">'.dol_print_date($u->date_op, 'day').' - '.price($u->amount).' - '.dol_escape_htmltag(dol_trunc($u->counterparty_name, 25)).'</option>';
+						$lineSelArray[$u->rowid] = dol_print_date($u->date_op, 'day').' - '.price($u->amount).' - '.dol_trunc($u->counterparty_name, 25);
 					}
-					print '</select>';
+					print $form->selectarray('lineid_'.$inv->id, $lineSelArray, '', '-- '.$langs->trans("BankSyncSelectLine").' --', 0, 0, 'onchange="var v=this.value; if (v && v != \'-1\') { window.location.href=\''.dol_escape_js($selUrl).'&lineid=\'+v; }"', 0, 0, 0, '', 'maxwidth300', 1);
 				} elseif (empty($candidates)) {
 					print '<span class="opacity70">'.$langs->trans("BankSyncNoCandidates").'</span>';
 				}

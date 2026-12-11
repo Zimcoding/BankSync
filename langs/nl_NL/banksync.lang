@@ -126,3 +126,5 @@ BankSyncNoCandidates=Geen bankregel in deze import met een passend bedrag.
 BankSyncNoOpenInvoices=Geen openstaande facturen gevonden.
 BankSyncSelectLine=Selecteer bankregel
 BankSyncNotSet=Niet ingesteld
+BankSyncWithPayment=Heeft mogelijke betaling(en)
+BankSyncWithoutPayment=Geen mogelijke betaling

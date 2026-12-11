@@ -126,3 +126,5 @@ BankSyncNoCandidates=No bank line in this import matches this amount.
 BankSyncNoOpenInvoices=No open invoices found.
 BankSyncSelectLine=Select bank line
 BankSyncNotSet=Not set
+BankSyncWithPayment=Has possible payment(s)
+BankSyncWithoutPayment=No possible payment
