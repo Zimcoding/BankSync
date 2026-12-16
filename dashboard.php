@@ -450,29 +450,25 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 	} elseif ($line->transfer_pair > 0) {
 		print '<span class="badge badge-primary">'.$langs->trans("BankSyncTransferPair").'</span>';
 	}
-	// Quick verification overview under the match: from where to where, the
-	// transferred amount and the note, so the match can be checked at a glance.
-	// Prefer the data of the matched Dolibarr document (bank mutation or
-	// ticket) over the raw CSV data.
+	// Quick verification overview under the match, showing EXCLUSIVELY the
+	// matched Dolibarr document: the third party of the invoice/payment or the
+	// account of a matched bank movement, the document amount and the document
+	// note. No CSV fallback: the bank data stays on the left (Tegenpartij
+	// column), the Dolibarr data on the right, so both sides can be compared.
 	$docKey = (!empty($line->match_type) && $line->match_type != 'transfer') ? $line->match_type.'_'.$line->match_id : '';
 	$quickDoc = ($docKey != '' && isset($docInfo[$docKey])) ? $docInfo[$docKey] : null;
-	$dir = banksyncTransferDirection($line, $accountLabel, $quickDoc);
-	print '<br><span class="small"><span class="opacity70">'.$langs->trans("BankSyncFrom").':</span> '.dol_escape_htmltag(dol_trunc($dir['from'], 40));
-	print ' <span class="opacity70">&rarr;</span> ';
-	print '<span class="opacity70">'.$langs->trans("BankSyncTo").':</span> '.dol_escape_htmltag(dol_trunc($dir['to'], 40));
-	print '</span>';
-	print '<br><span class="small"><b>'.price(abs((float) $line->amount)).'</b>';
-	$noteText = '';
-	if ($quickDoc && trim((string) $quickDoc['note']) != '') {
-		// Note of the matched document (payment note, invoice ref, bank label).
-		$noteText = banksyncTranslateLabel((string) $quickDoc['note']);
-	} elseif (trim((string) $line->description) != '') {
-		$noteText = (string) $line->description;
+	if ($quickDoc && trim((string) $quickDoc['name']) != '') {
+		$dir = banksyncTransferDirection($line, $accountLabel, $quickDoc);
+		print '<br><span class="small"><span class="opacity70">'.$langs->trans("BankSyncFrom").':</span> '.dol_escape_htmltag(dol_trunc($dir['from'], 40));
+		print ' <span class="opacity70">&rarr;</span> ';
+		print '<span class="opacity70">'.$langs->trans("BankSyncTo").':</span> '.dol_escape_htmltag(dol_trunc($dir['to'], 40));
+		print '</span>';
+		print '<br><span class="small"><b>'.price(abs((float) $quickDoc['amount'])).'</b>';
+		if (trim((string) $quickDoc['note']) != '') {
+			print ' <span class="opacity70">'.dol_escape_htmltag(dol_trunc(banksyncTranslateLabel((string) $quickDoc['note']), 70)).'</span>';
+		}
+		print '</span>';
 	}
-	if (trim($noteText) != '') {
-		print ' <span class="opacity70">'.dol_escape_htmltag(dol_trunc($noteText, 70)).'</span>';
-	}
-	print '</span>';
 	print '</td>';
 
 	print '<td class="right">';
