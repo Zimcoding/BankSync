@@ -133,6 +133,10 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      number of elements per page works on both lists.
    - The dashboard tab badges (Verified/Suggested/... counts) are recomputed
      at every page load, so they always reflect the real lines.
+   - In the **Possible matches** list (and the Verified/Discrepancy lists),
+     the **Match column** contains a quick verification overview: **From →
+     To** (bank account ↔ counterparty), the transferred **amount** and the
+     **note**, so every match can be checked at a glance.
    - In the standard Dolibarr **transaction list** (Mutatieoverzicht) a
      **BankSync column** shows a green checkmark on every bank entry that was
      verified through BankSync.

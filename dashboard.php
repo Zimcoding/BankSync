@@ -404,7 +404,7 @@ print '</div>';
 
 $lineFields = "l.rowid, l.date_op, l.amount, l.description, l.reference, l.counterparty_name, l.counterparty_account, l.movement_type, l.match_type, l.match_id, l.match_label, l.match_score, l.transfer_pair";
 
-function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $mode, $docInfo = array())
+function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $mode, $docInfo = array(), $accountLabel = '')
 {
 	$amountClass = $line->amount >= 0 ? 'amount-payment' : 'amount-debit';
 	$invoiceOptions = array();
@@ -450,6 +450,21 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 	} elseif ($line->transfer_pair > 0) {
 		print '<span class="badge badge-primary">'.$langs->trans("BankSyncTransferPair").'</span>';
 	}
+	// Quick verification overview under the match: from where to where, the
+	// transferred amount and the note, so the match can be checked at a glance.
+	$dir = banksyncTransferDirection($line, $accountLabel);
+	print '<br><span class="small"><span class="opacity70">'.$langs->trans("BankSyncFrom").':</span> '.dol_escape_htmltag(dol_trunc($dir['from'], 40));
+	print ' <span class="opacity70">&rarr;</span> ';
+	print '<span class="opacity70">'.$langs->trans("BankSyncTo").':</span> '.dol_escape_htmltag(dol_trunc($dir['to'], 40));
+	print '</span>';
+	print '<br><span class="small"><b>'.price(abs((float) $line->amount)).'</b>';
+	$docKey = (!empty($line->match_type) && $line->match_type != 'transfer') ? $line->match_type.'_'.$line->match_id : '';
+	$quickDoc = ($docKey != '' && isset($docInfo[$docKey])) ? $docInfo[$docKey] : null;
+	if (!$quickDoc && trim((string) $line->description) != '') {
+		// The note of a matched document is already shown above.
+		print ' <span class="opacity70">'.dol_escape_htmltag(dol_trunc($line->description, 70)).'</span>';
+	}
+	print '</span>';
 	print '</td>';
 
 	print '<td class="right">';
@@ -1030,6 +1045,7 @@ if ($def !== null) {
 		$db->free($resql);
 	}
 	$docInfo = banksyncLoadDocInfo($db, $tabLines);
+	$accountLabel = isset($accounts[$import->fk_bank_account]) ? $accounts[$import->fk_bank_account] : '';
 
 	print '<div class="div-table-responsive">';
 	print '<table class="noborder centpercent">';
@@ -1045,7 +1061,7 @@ if ($def !== null) {
 		print '<tr class="oddeven"><td colspan="5" class="opacity70">'.$langs->trans("BankSyncNoLines").'</td></tr>';
 	} else {
 		foreach ($tabLines as $line) {
-			banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $def['mode'], $docInfo);
+			banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $def['mode'], $docInfo, $accountLabel);
 		}
 	}
 	print '</table></div>';
