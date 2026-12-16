@@ -105,7 +105,13 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      manually for comparison — the invoice picker is a **searchable combobox**
      (type a ref, name or amount to find it, even with hundreds of invoices).
      **Verify transfer** only
-     marks the line as reviewed — no payment is created.
+     marks the line as reviewed — no payment is created. Every transfer row
+     shows a **From → To** summary: the transferred **amount**, where the
+     money comes from and where it goes (bank account ↔ counterparty with
+     IBAN) and the linked **note** (the Dolibarr document note, or the
+     statement communication). The state filter also offers **Verified
+     transfers**: an overview of the transfers already verified for the bank
+     account, each marked with a green checkmark.
    - The **Open invoices** tab lists every open customer and supplier invoice
      (with its remaining amount) together with the bank lines of this import
      that could pay it: lines whose amount matches the remaining amount are
@@ -127,6 +133,11 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      number of elements per page works on both lists.
    - The dashboard tab badges (Verified/Suggested/... counts) are recomputed
      at every page load, so they always reflect the real lines.
+   - In the standard Dolibarr **transaction list** (Mutatieoverzicht) a
+     **BankSync column** shows a green checkmark on every bank entry that was
+     verified through BankSync.
+   - Bank menu labels are always translated correctly on BankSync pages (the
+     core `banks` language file is loaded directly).
    - Check the *Payments not on statement* tab for Dolibarr payments missing
      from the statement (orphans).
 

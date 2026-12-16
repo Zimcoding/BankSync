@@ -19,7 +19,7 @@ require_once __DIR__.'/../../main.inc.php';
 require_once __DIR__.'/class/banksyncmatcher.class.php';
 require_once __DIR__.'/lib/banksync.lib.php';
 
-$langs->loadLangs(array('banksync@banksync', 'banks@bank', 'compta', 'bills', 'suppliers'));
+$langs->loadLangs(array('banksync@banksync', 'banks', 'compta', 'bills', 'suppliers'));
 
 if (!$user->rights->banksync->import->read) {
 	accessforbidden();
@@ -738,6 +738,30 @@ jQuery(document).ready(function () {
 }
 
 /**
+ * Return the "From" and "To" labels of a bank line: money either goes out of
+ * the import bank account to the counterparty, or comes in from the
+ * counterparty into the import bank account.
+ *
+ * @param object $line         Bank line
+ * @param string $accountLabel Label of the import bank account
+ * @return array from, to
+ */
+function banksyncTransferDirection($line, $accountLabel)
+{
+	$counterparty = trim((string) $line->counterparty_name);
+	if (trim((string) $line->counterparty_account) != '') {
+		$counterparty .= ($counterparty != '' ? ' ' : '').'('.trim((string) $line->counterparty_account).')';
+	}
+	if ($counterparty == '') {
+		$counterparty = '?';
+	}
+	if ((float) $line->amount < 0) {
+		return array('from' => $accountLabel, 'to' => $counterparty);
+	}
+	return array('from' => $counterparty, 'to' => $accountLabel);
+}
+
+/**
  * Sort transfer lines so paired Out/In lines sit next to each other,
  * unpaired lines last. Within a pair the Out line (negative) comes first.
  *
@@ -1034,6 +1058,7 @@ if ($tab == 'transfer') {
 	// (amount, thirdparty, note, bank links) next to every bank line.
 	$arrayfields = array(
 		'l.date_op' => array('label' => 'Date', 'checked' => 1),
+		'l.fromto' => array('label' => 'BankSyncFromTo', 'checked' => 1),
 		'l.counterparty_name' => array('label' => 'BankSyncCounterparty', 'checked' => 1),
 		'l.amount' => array('label' => 'Amount', 'checked' => 1),
 		'l.reference' => array('label' => 'Ref', 'checked' => 1),
@@ -1082,7 +1107,11 @@ if ($tab == 'transfer') {
 	// Keeps the paired Out/In lines of a transfer adjacent, unpaired lines last.
 	$pairGroupSql = "CASE WHEN l.transfer_pair > 0 AND l.transfer_pair < l.rowid THEN l.transfer_pair WHEN l.transfer_pair > 0 THEN l.rowid ELSE 10000000 + l.rowid END";
 
-	$sqlWhere = "l.fk_import = ".((int) $import->rowid)." AND l.entity = ".((int) $conf->entity)." AND l.status = 'transfer'";
+	// The state filter "verified" shows the verified transfers of the bank account.
+	$sqlWhere = "l.fk_import = ".((int) $import->rowid)." AND l.entity = ".((int) $conf->entity)." AND l.status = ".($searchState == 'verified' ? "'verified'" : "'transfer'");
+	if ($searchState == 'verified') {
+		$sqlWhere .= " AND (l.match_type = 'transfer' OR (l.transfer_pair IS NOT NULL AND l.transfer_pair > 0))";
+	}
 	if ($searchSall != '') {
 		$like = "'%".$db->escape($searchSall)."%'";
 		$sqlWhere .= " AND (l.counterparty_name LIKE ".$like." OR l.description LIKE ".$like." OR l.reference LIKE ".$like." OR l.counterparty_account LIKE ".$like." OR l.match_label LIKE ".$like.")";
@@ -1129,6 +1158,7 @@ if ($tab == 'transfer') {
 	$transferLines = array_slice($transferLines, 0, $limit);
 
 	$docInfo = banksyncLoadDocInfo($db, $transferLines);
+	$accountLabel = isset($accounts[$import->fk_bank_account]) ? $accounts[$import->fk_bank_account] : '';
 
 	// Options for manually linking an invoice to a transfer, rendered as a
 	// searchable combobox so it stays practical with hundreds of invoices.
@@ -1164,6 +1194,9 @@ if ($tab == 'transfer') {
 	if (!empty($arrayfields['l.date_op']['checked'])) {
 		print_liste_field_titre($arrayfields['l.date_op']['label'], $_SERVER['PHP_SELF'], 'l.date_op', '', $param, '', $sortfield, $sortorder);
 	}
+	if (!empty($arrayfields['l.fromto']['checked'])) {
+		print_liste_field_titre($arrayfields['l.fromto']['label'], $_SERVER['PHP_SELF'], '', '', $param, '', $sortfield, $sortorder);
+	}
 	if (!empty($arrayfields['l.counterparty_name']['checked'])) {
 		print_liste_field_titre($arrayfields['l.counterparty_name']['label'], $_SERVER['PHP_SELF'], 'l.counterparty_name', '', $param, '', $sortfield, $sortorder);
 	}
@@ -1194,6 +1227,9 @@ if ($tab == 'transfer') {
 	if (!empty($arrayfields['l.date_op']['checked'])) {
 		print '<td class="liste_titre"></td>';
 	}
+	if (!empty($arrayfields['l.fromto']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
 	if (!empty($arrayfields['l.counterparty_name']['checked'])) {
 		print '<td class="liste_titre"><input type="text" class="flat maxwidth100" name="search_sall" value="'.dol_escape_htmltag($searchSall).'" title="'.dol_escape_htmltag($langs->trans("Search")).'"></td>';
 	}
@@ -1208,6 +1244,7 @@ if ($tab == 'transfer') {
 		print '<option value="unpaired"'.($searchState == 'unpaired' ? ' selected' : '').'>'.$langs->trans("BankSyncUnpaired").'</option>';
 		print '<option value="linked"'.($searchState == 'linked' ? ' selected' : '').'>'.$langs->trans("BankSyncLinked").'</option>';
 		print '<option value="unlinked"'.($searchState == 'unlinked' ? ' selected' : '').'>'.$langs->trans("BankSyncUnlinked").'</option>';
+		print '<option value="verified"'.($searchState == 'verified' ? ' selected' : '').'>'.$langs->trans("BankSyncVerifiedTransfers").'</option>';
 		print '</select>';
 		print '</td>';
 	}
@@ -1230,7 +1267,7 @@ if ($tab == 'transfer') {
 	$form->showCheckAddButtons('checkforselect', 1);
 
 	if (empty($transferLines)) {
-		print '<tr class="oddeven"><td colspan="10" class="opacity70">'.$langs->trans("BankSyncNoLines").'</td></tr>';
+		print '<tr class="oddeven"><td colspan="11" class="opacity70">'.$langs->trans("BankSyncNoLines").'</td></tr>';
 	} else {
 		foreach ($transferLines as $line) {
 			$docKey = (string) $line->match_type.'_'.$line->match_id;
@@ -1248,6 +1285,23 @@ if ($tab == 'transfer') {
 					print '<span class="badge badge-primary" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferPair")).'">'.($line->amount < 0 ? $langs->trans("BankSyncTransferOut") : $langs->trans("BankSyncTransferIn")).'</span>';
 				} else {
 					print '<span class="badge badge-warning" title="'.dol_escape_htmltag($langs->trans("BankSyncTransferUnpaired")).'">'.$langs->trans("BankSyncUnpaired").'</span>';
+				}
+				if ($line->status == 'verified') {
+					print ' <span class="badge badge-success" title="'.dol_escape_htmltag($langs->trans("BankSyncVerifiedMark")).'">&#10003;</span>';
+				}
+				print '</td>';
+			}
+
+			// From -> To summary of the transfer: direction, amount and note
+			if (!empty($arrayfields['l.fromto']['checked'])) {
+				$dir = banksyncTransferDirection($line, $accountLabel);
+				$transferNote = $doc ? banksyncTranslateLabel($doc['note']) : (string) $line->description;
+				print '<td class="small">';
+				print '<b>'.price(abs((float) $line->amount)).'</b><br>';
+				print '<span class="opacity70">'.$langs->trans("BankSyncFrom").':</span> '.dol_escape_htmltag(dol_trunc($dir['from'], 40)).'<br>';
+				print '<span class="opacity70">'.$langs->trans("BankSyncTo").':</span> '.dol_escape_htmltag(dol_trunc($dir['to'], 40));
+				if (trim($transferNote) != '') {
+					print '<br><span class="opacity70">'.dol_escape_htmltag(dol_trunc($transferNote, 80)).'</span>';
 				}
 				print '</td>';
 			}
