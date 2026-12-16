@@ -104,6 +104,11 @@ class BankSyncMatcher
 		);
 
 		foreach ($lines as $line) {
+			if ($line['status'] === 'verified') {
+				// Human decision: keep it, only count it for the counters.
+				$statusCount['verified']++;
+				continue;
+			}
 			$decision = $this->classify($line, $invoiceIndex, $bankIndex, $paymentIndex);
 			$this->updateLine($line['rowid'], $decision);
 			if (isset($statusCount[$decision['status']])) {
@@ -277,6 +282,9 @@ class BankSyncMatcher
 		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."bank_account as ba ON ba.rowid = b.fk_account";
 		$sql .= " WHERE b.datev BETWEEN '".$this->db->escape($dateMin)."' AND '".$this->db->escape($dateMax)."'";
 		$sql .= " AND ba.entity IN (".getEntity('bank_account', 1).")";
+		// Skip movements created by BankSync itself (payments booked from this
+		// module carry a "BankSync <ref>" label) so they never shadow real matches.
+		$sql .= " AND b.label NOT LIKE 'BankSync %'";
 
 		$resql = $this->db->query($sql);
 		if ($resql) {
@@ -505,7 +513,12 @@ class BankSyncMatcher
 
 		$nameScore = 0;
 		if ($type === 'invoice') {
-			$nameScore = $this->nameSimilarity($line['counterparty_name'], $candidate['socname']) * 20;
+			$nameSim = $this->nameSimilarity($line['counterparty_name'], $candidate['socname']);
+			$nameScore = $nameSim * 30;
+			if ($nameSim >= 0.9) {
+				// Clear name match: push the score above the auto-verify threshold.
+				$nameScore += 10;
+			}
 			if ($line['reference'] !== '' && $candidate['label'] !== '' && stripos($line['description'].' '.$line['reference'], preg_replace('/^(customer|supplier)_/', '', $candidate['label'])) !== false) {
 				$nameScore += 10;
 			}
@@ -514,7 +527,7 @@ class BankSyncMatcher
 		} else {
 			$nameScore = 10;
 		}
-		$score += min(30, $nameScore);
+		$score += min(40, $nameScore);
 
 		return min(100, $score);
 	}

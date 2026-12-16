@@ -59,12 +59,15 @@ if (!$import) {
 }
 
 $accounts = array();
-$sql = "SELECT rowid, ref, label FROM ".MAIN_DB_PREFIX."bank_account";
+$accountDisplay = array();
+$sql = "SELECT rowid, ref, label, number FROM ".MAIN_DB_PREFIX."bank_account";
 $sql .= " WHERE entity IN (".getEntity('bank_account', 1).") ORDER BY label";
 $resql = $db->query($sql);
 if ($resql) {
 	while ($obj = $db->fetch_object($resql)) {
 		$accounts[$obj->rowid] = $obj->label;
+		// Display label with the account number (IBAN) so "Bank" alone stays readable.
+		$accountDisplay[$obj->rowid] = trim($obj->label.($obj->number != '' ? ' ('.$obj->number.')' : ''));
 	}
 	$db->free($resql);
 }
@@ -151,7 +154,7 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 				$res = banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoiceId, $line, $accountId, $paymentMode);
 				if (!empty($res['ok'])) {
 					banksyncRefreshImportCounters($db, $import->rowid);
-					$accountLabel = isset($accounts[$accountId]) ? $accounts[$accountId] : (string) $accountId;
+					$accountLabel = isset($accountDisplay[$accountId]) ? $accountDisplay[$accountId] : (isset($accounts[$accountId]) ? $accounts[$accountId] : (string) $accountId);
 					$msg = $langs->trans("BankSyncPaymentCreated", $res['paymentRef'], $res['invoiceRef'], price($res['amount'], 0, '', 1, -1, -1, $conf->currency), $accountLabel);
 					if (!empty($res['paid'])) {
 						$msg .= ' '.$langs->trans("BankSyncInvoiceMarkedPaid", $res['invoiceRef']);
@@ -1045,7 +1048,7 @@ if ($def !== null) {
 		$db->free($resql);
 	}
 	$docInfo = banksyncLoadDocInfo($db, $tabLines);
-	$accountLabel = isset($accounts[$import->fk_bank_account]) ? $accounts[$import->fk_bank_account] : '';
+	$accountLabel = isset($accountDisplay[$import->fk_bank_account]) ? $accountDisplay[$import->fk_bank_account] : (isset($accounts[$import->fk_bank_account]) ? $accounts[$import->fk_bank_account] : '');
 
 	print '<div class="div-table-responsive">';
 	print '<table class="noborder centpercent">';
@@ -1174,7 +1177,7 @@ if ($tab == 'transfer') {
 	$transferLines = array_slice($transferLines, 0, $limit);
 
 	$docInfo = banksyncLoadDocInfo($db, $transferLines);
-	$accountLabel = isset($accounts[$import->fk_bank_account]) ? $accounts[$import->fk_bank_account] : '';
+	$accountLabel = isset($accountDisplay[$import->fk_bank_account]) ? $accountDisplay[$import->fk_bank_account] : (isset($accounts[$import->fk_bank_account]) ? $accounts[$import->fk_bank_account] : '');
 
 	// Options for manually linking an invoice to a transfer, rendered as a
 	// searchable combobox so it stays practical with hundreds of invoices.
