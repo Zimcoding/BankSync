@@ -135,8 +135,15 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      at every page load, so they always reflect the real lines.
    - In the **Possible matches** list (and the Verified/Discrepancy lists),
      the **Match column** contains a quick verification overview: **From →
-     To** (bank account ↔ counterparty), the transferred **amount** and the
-     **note**, so every match can be checked at a glance.
+     To** (bank account with its IBAN ↔ counterparty), the transferred
+     **amount** and the **note**, so every match can be checked at a glance.
+   - **Re-analyze keeps your decisions**: lines you verified manually are
+     never re-classified or demoted by a re-analysis. Clear name matches
+     against an invoice (identical counterparty name) now score high enough
+     (≥ 85%) to be auto-verified even when the payment date falls outside
+     the tight date window. Bank movements created by BankSync itself
+     ("BankSync <ref>" labels) are never used as match candidates, so they
+     cannot shadow real matches.
    - In the standard Dolibarr **transaction list** (Mutatieoverzicht) a
      **BankSync column** shows a green checkmark on every bank entry that was
      verified through BankSync.
