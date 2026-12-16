@@ -137,6 +137,13 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      the **Match column** contains a quick verification overview: **From →
      To** (bank account with its IBAN ↔ counterparty), the transferred
      **amount** and the **note**, so every match can be checked at a glance.
+     When the line is matched to a Dolibarr document, the overview shows
+     **exclusively Dolibarr data**: the third party of the invoice/payment
+     (or the account of a matched bank movement), the **document amount**
+     and the **document note** (payment note, invoice reference or bank
+     label). There is **no CSV fallback**: unmatched lines simply show no
+     overview, so the bank data stays on the left (Tegenpartij column) and
+     the Dolibarr data on the right, ready to be compared.
    - **Re-analyze keeps your decisions**: lines you verified manually are
      never re-classified or demoted by a re-analysis. Clear name matches
      against an invoice (identical counterparty name) now score high enough
