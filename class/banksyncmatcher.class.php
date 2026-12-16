@@ -325,6 +325,9 @@ class BankSyncMatcher
 		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."c_paiement as pt ON pt.id = p.fk_paiement";
 		$sql .= " WHERE p.entity IN (".getEntity('payment', 1).")";
 		$sql .= " AND p.datep BETWEEN '".$this->db->escape($dateMin)."' AND '".$this->db->escape($dateMax)." 23:59:59'";
+		// Cash payments never touch a bank account, so they can never be a
+		// candidate match for a bank line of the statement.
+		$sql .= " AND (pt.code IS NULL OR pt.code <> 'CASH')";
 
 		$resql = $this->db->query($sql);
 		if ($resql) {
@@ -748,8 +751,12 @@ class BankSyncMatcher
 
 		$sql = "SELECT p.rowid, p.datep, p.amount, p.num_payment";
 		$sql .= " FROM ".MAIN_DB_PREFIX."paiement as p";
+		$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."c_paiement as pt ON pt.id = p.fk_paiement";
 		$sql .= " WHERE p.entity IN (".getEntity('payment', 1).")";
 		$sql .= " AND p.datep BETWEEN '".$this->db->escape($dateMin)."' AND '".$this->db->escape($dateMax)." 23:59:59'";
+		// Cash payments never touch a bank account: they are not orphans of
+		// a bank statement and must not appear in this list.
+		$sql .= " AND (pt.code IS NULL OR pt.code <> 'CASH')";
 		$sql .= " AND NOT EXISTS (";
 		$sql .= "   SELECT 1 FROM ".MAIN_DB_PREFIX."banksync_line as bl";
 		$sql .= "   WHERE bl.fk_import = ".$importId." AND bl.match_type = 'payment' AND bl.match_id = p.rowid";

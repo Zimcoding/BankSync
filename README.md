@@ -143,7 +143,9 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
    - Bank menu labels are always translated correctly on BankSync pages (the
      core `banks` language file is loaded directly).
    - Check the *Payments not on statement* tab for Dolibarr payments missing
-     from the statement (orphans).
+     from the statement (orphans). Cash payments are excluded: they never
+     touch a bank account, so they are neither orphans of a statement nor
+     match candidates for bank lines.
 
 ## Structure
 
