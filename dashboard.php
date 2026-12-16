@@ -431,9 +431,6 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 			if ($doc['name'] != '') {
 				print '<br>'.dol_escape_htmltag(dol_trunc($doc['name'], 40));
 			}
-			if ($doc['note'] != '') {
-				print '<br><span class="opacity70">'.dol_escape_htmltag(dol_trunc(banksyncTranslateLabel($doc['note']), 80)).'</span>';
-			}
 		} else {
 			// Fallback: link on the stored match label (translated if it is a core key).
 			$url = '';
@@ -455,17 +452,25 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 	}
 	// Quick verification overview under the match: from where to where, the
 	// transferred amount and the note, so the match can be checked at a glance.
-	$dir = banksyncTransferDirection($line, $accountLabel);
+	// Prefer the data of the matched Dolibarr document (bank mutation or
+	// ticket) over the raw CSV data.
+	$docKey = (!empty($line->match_type) && $line->match_type != 'transfer') ? $line->match_type.'_'.$line->match_id : '';
+	$quickDoc = ($docKey != '' && isset($docInfo[$docKey])) ? $docInfo[$docKey] : null;
+	$dir = banksyncTransferDirection($line, $accountLabel, $quickDoc);
 	print '<br><span class="small"><span class="opacity70">'.$langs->trans("BankSyncFrom").':</span> '.dol_escape_htmltag(dol_trunc($dir['from'], 40));
 	print ' <span class="opacity70">&rarr;</span> ';
 	print '<span class="opacity70">'.$langs->trans("BankSyncTo").':</span> '.dol_escape_htmltag(dol_trunc($dir['to'], 40));
 	print '</span>';
 	print '<br><span class="small"><b>'.price(abs((float) $line->amount)).'</b>';
-	$docKey = (!empty($line->match_type) && $line->match_type != 'transfer') ? $line->match_type.'_'.$line->match_id : '';
-	$quickDoc = ($docKey != '' && isset($docInfo[$docKey])) ? $docInfo[$docKey] : null;
-	if (!$quickDoc && trim((string) $line->description) != '') {
-		// The note of a matched document is already shown above.
-		print ' <span class="opacity70">'.dol_escape_htmltag(dol_trunc($line->description, 70)).'</span>';
+	$noteText = '';
+	if ($quickDoc && trim((string) $quickDoc['note']) != '') {
+		// Note of the matched document (payment note, invoice ref, bank label).
+		$noteText = banksyncTranslateLabel((string) $quickDoc['note']);
+	} elseif (trim((string) $line->description) != '') {
+		$noteText = (string) $line->description;
+	}
+	if (trim($noteText) != '') {
+		print ' <span class="opacity70">'.dol_escape_htmltag(dol_trunc($noteText, 70)).'</span>';
 	}
 	print '</span>';
 	print '</td>';
@@ -758,17 +763,28 @@ jQuery(document).ready(function () {
 /**
  * Return the "From" and "To" labels of a bank line: money either goes out of
  * the import bank account to the counterparty, or comes in from the
- * counterparty into the import bank account.
+ * counterparty into the import bank account. When the line is matched to a
+ * Dolibarr document, the document side (third party of the invoice/payment or
+ * the account of a matched bank movement) is used instead of the raw CSV data.
  *
- * @param object $line         Bank line
- * @param string $accountLabel Label of the import bank account
+ * @param object  $line         Bank line
+ * @param string  $accountLabel Label of the import bank account
+ * @param array   $doc          Matched document info (banksyncLoadDocInfo), optional
  * @return array from, to
  */
-function banksyncTransferDirection($line, $accountLabel)
+function banksyncTransferDirection($line, $accountLabel, $doc = null)
 {
-	$counterparty = trim((string) $line->counterparty_name);
-	if (trim((string) $line->counterparty_account) != '') {
-		$counterparty .= ($counterparty != '' ? ' ' : '').'('.trim((string) $line->counterparty_account).')';
+	$counterparty = '';
+	if (is_array($doc) && trim((string) $doc['name']) != '') {
+		// The side of the matched Dolibarr document (bank mutation or ticket).
+		$counterparty = trim((string) $doc['name']);
+	}
+	if ($counterparty == '') {
+		// No matched document (or it has no third party): fall back to the CSV data.
+		$counterparty = trim((string) $line->counterparty_name);
+		if (trim((string) $line->counterparty_account) != '') {
+			$counterparty .= ($counterparty != '' ? ' ' : '').'('.trim((string) $line->counterparty_account).')';
+		}
 	}
 	if ($counterparty == '') {
 		$counterparty = '?';
@@ -1313,7 +1329,7 @@ if ($tab == 'transfer') {
 
 			// From -> To summary of the transfer: direction, amount and note
 			if (!empty($arrayfields['l.fromto']['checked'])) {
-				$dir = banksyncTransferDirection($line, $accountLabel);
+				$dir = banksyncTransferDirection($line, $accountLabel, $doc);
 				$transferNote = $doc ? banksyncTranslateLabel($doc['note']) : (string) $line->description;
 				print '<td class="small">';
 				print '<b>'.price(abs((float) $line->amount)).'</b><br>';
