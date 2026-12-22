@@ -25,6 +25,7 @@ if (!$user->rights->banksync->import->read) {
 	accessforbidden();
 }
 
+require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php'; // dol_set_user_param for the column chooser
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 $form = new Form($db);
 
@@ -555,6 +556,7 @@ function banksyncTranslateLabel($label)
  * @param int    $importId Import id
  * @return void
  */
+if (!function_exists('banksyncRefreshImportCounters')) {
 function banksyncRefreshImportCounters($db, $importId)
 {
 	$counts = array('verified' => 0, 'suggested' => 0, 'discrepancy' => 0, 'transfer' => 0, 'ignored' => 0);
@@ -571,6 +573,8 @@ function banksyncRefreshImportCounters($db, $importId)
 	$sql .= " WHERE rowid = ".((int) $importId);
 	$db->query($sql);
 }
+}
+
 
 /**
  * Create a payment for an invoice from a bank line, link it to the bank
@@ -588,6 +592,7 @@ function banksyncRefreshImportCounters($db, $importId)
  * @param string    $paymentMode Payment mode code (c_paiement.code, e.g. VIR)
  * @return array ok, paymentId, paymentRef, invoiceRef, paid, amount, error
  */
+if (!function_exists('banksyncCreatePayment')) {
 function banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoiceId, $line, $accountId, $paymentMode)
 {
 	$result = array('ok' => false, 'paymentId' => 0, 'paymentRef' => '', 'invoiceRef' => '', 'paid' => false, 'amount' => 0.0, 'error' => '');
@@ -711,6 +716,8 @@ function banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoice
 	$result['amount'] = $amount;
 	return $result;
 }
+}
+
 
 /**
  * Print the JS that submits the list form when a column-chooser checkbox
@@ -721,17 +728,6 @@ function banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoice
  *
  * @return void
  */
-function banksyncColumnChooserAutoSubmit()
-{
-	print '<script nonce="'.getNonce().'">
-jQuery(document).ready(function () {
-	jQuery(".multiselectcheckboxselectedfields input[type=\'checkbox\']").on("change", function () {
-		jQuery(this).parents("form:first").submit();
-	});
-});
-</script>';
-}
-
 /**
  * Print the JS that makes the records-per-page selector navigate by GET,
  * the same mechanism as the pagination links. The core selector submits the
@@ -742,20 +738,6 @@ jQuery(document).ready(function () {
  * @param int    $page    Current page number
  * @return void
  */
-function banksyncLimitSelectorNav($baseUrl, $page)
-{
-	print '<script nonce="'.getNonce().'">
-jQuery(document).ready(function () {
-	jQuery(".selectlimit").off("change").on("change", function () {
-		var v = parseInt(jQuery(this).val(), 10);
-		if (v > 0) {
-			window.location.href = "'.$baseUrl.'&limit=" + v + "&page='.((int) $page).'";
-		}
-	});
-});
-</script>';
-}
-
 /**
  * Return the "From" and "To" labels of a bank line: money either goes out of
  * the import bank account to the counterparty, or comes in from the
