@@ -99,6 +99,7 @@ BankSyncTransferIn=In
 BankSyncUnpaired=Unpaired
 BankSyncDocInvoice=Invoice
 BankSyncDocPayment=Payment
+BankSyncInvoiceRefs=Invoices
 BankSyncDocBank=Bank movement
 BankSyncAmountsMatch=Amounts match
 BankSyncAmountDiff=Difference %s

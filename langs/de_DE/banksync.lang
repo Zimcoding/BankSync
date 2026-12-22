@@ -99,6 +99,7 @@ BankSyncTransferIn=Zugang
 BankSyncUnpaired=Ohne Gegenstück
 BankSyncDocInvoice=Rechnung
 BankSyncDocPayment=Zahlung
+BankSyncInvoiceRefs=Rechnungen
 BankSyncDocBank=Bankbewegung
 BankSyncAmountsMatch=Beträge stimmen überein
 BankSyncAmountDiff=Differenz %s
