@@ -23,7 +23,7 @@ BankSyncFieldCounterpartyAccount=Konto des Partners (IBAN)
 BankSyncFieldMovementType=Bewegungsart
 BankSyncNotUsed=Nicht verwendet
 BankSyncAnalyze=Importieren und analysieren
-BankSyncImportHelp=Unterstützte Formate: CSV und TSV. BankSync erkennt das Trennzeichen und ordnet bekannte Spaltennamen (Niederländisch, Deutsch, Französisch, Englisch) automatisch zu; die Zuordnung kann im nächsten Schritt angepasst werden. Jede Bewegung wird gehasht und kann daher nie doppelt importiert werden.
+BankSyncImportHelp=Unterstützte Formate: belgisches CODA (.cod, auch in einer .zip) und CSV/TSV. Eine CODA-Datei wird sofort importiert: das Bankkonto wird über die IBAN gefunden, Saldo und strukturierte Mitteilung stammen aus der Datei. Bei CSV erkennt BankSync das Trennzeichen und ordnet bekannte Spaltennamen (Niederländisch, Deutsch, Französisch, Englisch) automatisch zu; die Zuordnung kann im nächsten Schritt angepasst werden. Jede Bewegung wird nur einmal importiert.
 BankSyncImportDone=%s neue Bewegung(en) importiert; %s Duplikat(e) übersprungen.
 BankSyncDashboardTitle=Abstimmungs-Dashboard
 BankSyncNbLines=Zeilen
@@ -56,8 +56,8 @@ BankSyncMatchConfirmed=Übereinstimmung bestätigt und in den Tab Verifiziert ve
 BankSyncTransferVerified=Überweisung verifiziert: Zeile in den Tab Verifiziert verschoben.
 BankSyncPaymentCreated=Zahlung %s für Rechnung %s (Betrag %s) erstellt und mit Bankkonto "%s" verknüpft.
 BankSyncInvoiceMarkedPaid=Rechnung %s wurde als bezahlt markiert.
-BankSyncUpdatePaymentHelp=Erstellt eine Dolibarr-Zahlung für die zugeordnete Rechnung, bucht sie auf dem gewählten Bankkonto und setzt die Rechnung auf bezahlt, wenn sie vollständig gedeckt ist.
-BankSyncConfirmOnlyHelp=Markiert diese Zeile nur als verifiziert. Es wird keine Zahlung erstellt und die Rechnung nicht geändert.
+BankSyncUpdatePaymentHelp=Erstellt die Dolibarr-Zahlung der zugeordneten Rechnung auf dem Konto dieses Auszugs und gleicht sie mit der Auszugsnummer ab. Die Rechnung wird bezahlt gesetzt, wenn nichts mehr offen ist. Abgelehnt, wenn das Geld in die falsche Richtung fließt oder der Betrag höher als der offene Betrag ist.
+BankSyncConfirmOnlyHelp=Bestätigt die Zuordnung. Bei einer bestehenden Bankbewegung oder Zahlung wird diese Bankzeile mit der Auszugsnummer abgeglichen. Es wird keine Zahlung erstellt.
 BankSyncDashboardHelp=Vorgeschlagen = BankSync hält diese Zeile für eine Übereinstimmung mit Rechnung/Zahlung (prüfen und bestätigen). Zahlung aktualisieren = erstellt die Dolibarr-Zahlung, bucht sie auf dem Bankkonto und setzt die Rechnung bei voller Deckung auf bezahlt. Übereinstimmung bestätigen = markiert die Zeile nur als verifiziert, ohne Zahlung. Ignorieren = schließt die Zeile aus (z. B. Bankgebühren). Überweisungen = Geld zwischen eigenen Konten.
 BankSyncOrphanReason=Status
 BankSyncOrphanExplanation=Diese Dolibarr-Zahlung hat keine Entsprechung im importierten Auszug.
@@ -69,7 +69,7 @@ BankSyncDateTolerance=Datumstoleranz (Tage)
 BankSyncDateToleranceHelp=Maximale Anzahl von Tagen zwischen Auszugsdatum und Dolibarr-Datum für eine automatische Übereinstimmung.
 BankSyncDefaultAccount=Standardbankkonto
 BankSyncErrorNoFile=Keine Datei hochgeladen.
-BankSyncErrorBadExtension=Nur .csv-, .tsv- und .txt-Dateien werden unterstützt.
+BankSyncErrorBadExtension=Nur .cod-, .coda-, .zip-, .csv-, .tsv- und .txt-Dateien werden unterstützt.
 BankSyncErrorUploadFailed=Die hochgeladene Datei konnte nicht gespeichert werden.
 BankSyncErrorMappingRequired=Die Spalten Datum und Betrag sind erforderlich.
 BankSyncErrorNoLines=Keine gültigen Zeilen gefunden. Bitte die Spaltenzuordnung (Datum und Betrag) prüfen.
@@ -108,7 +108,7 @@ BankSyncLinkInvoice=Rechnung verknüpfen
 BankSyncLinkInvoiceHelp=Verknüpft eine Rechnung mit dieser Überweisung, damit beide Seiten hier verglichen werden können. Es wird keine Zahlung erstellt.
 BankSyncInvoiceLinked=Rechnung %s mit der Überweisung zum Vergleich verknüpft.
 BankSyncTransferLinkCleared=Belegverknüpfung von der Überweisung entfernt.
-BankSyncTransferVerifyHelp=Markiert diese Überweisung (und ihr Gegenstück) als geprüft und verschiebt sie in den Tab Verifiziert. Es wird keine Zahlung erstellt.
+BankSyncTransferVerifyHelp=Markiert diese Umbuchung als geprüft. Ist sie einer bestehenden Bankbewegung zugeordnet, wird diese abgeglichen. Mit „Umbuchung nach/von" buchen Sie eine Umbuchung mit einem eigenen Konto.
 BankSyncTabInvoices=Offene Rechnungen
 BankSyncTransferList=Zu prüfende Überweisungen
 BankSyncDocLinked=Dolibarr-Dokument
@@ -136,3 +136,289 @@ BankSyncTo=Nach
 BankSyncVerifiedTransfers=Geprüfte Überweisungen
 BankSyncVerifiedMark=Von BankSync geprüft
 BankSyncCheckmarkCol=BankSync
+
+# 1.8.0
+BankSyncStatementRef=Kontoauszugsnummer
+BankSyncStatementRefHelp=Nummer des Kontoauszugs, verwendet als Auszugsnummer beim Abgleich in Dolibarr (Bank > Abgleichen). Leer wird sie Jahr und Monat der letzten Zeile, z. B. 202612.
+BankSyncBooked=Gebucht
+BankSyncReconciled=Abgeglichen
+BankSyncReconciledWith=Mit Auszug %s abgeglichen.
+BankSyncReconcileVerified=Geprüfte Zeilen abgleichen
+BankSyncReconcileVerifiedHelp=Markiert die Dolibarr-Bankzeilen aller geprüften Zeilen als abgeglichen mit der Auszugsnummer. Zeilen, die einer bestehenden Bankbewegung zugeordnet sind, werden zuerst mit ihr verknüpft.
+BankSyncLinesReconciled=%s Bankzeilen mit Auszug %s abgeglichen.
+BankSyncCreditNote=Gutschrift
+BankSyncDocSupplierInvoice=Lieferantenrechnung
+BankSyncDocSupplierPayment=Lieferantenzahlung
+BankSyncTransferTo=Umbuchung
+BankSyncBookTransferTo=Umbuchung nach
+BankSyncBookTransferFrom=Umbuchung von
+BankSyncBookTransferHelp=Bucht diese Zeile als Umbuchung zwischen diesem Konto und dem gewählten eigenen Konto: je eine Bankzeile auf jedem Konto, miteinander verknüpft, wie Bank > Interne Umbuchung.
+BankSyncBookTransferConfirm=Diese Zeile als interne Umbuchung mit dem gewählten Konto buchen?
+BankSyncTransferBooked=Umbuchung von %s mit %s gebucht.
+BankSyncTransferLabel=Umbuchung von %s nach %s
+BankSyncErrorLineAlreadyBooked=Diese Zeile ist bereits in Dolibarr gebucht (oder ihre Bankbewegung wird von einer anderen Zeile verwendet).
+BankSyncErrorInvoiceNotOpen=Die Rechnung ist nicht offen (nicht freigegeben oder bereits bezahlt).
+BankSyncErrorWrongDirection=Das Geld fließt für Rechnung %s in die falsche Richtung: ein Eingang bezahlt eine Kundenrechnung oder eine Lieferantengutschrift, ein Ausgang eine Lieferantenrechnung oder eine Kundengutschrift.
+BankSyncErrorMoreThanRemain=Der Betrag %s ist höher als der offene Betrag der Rechnung %s (%s). Buchen Sie ihn manuell, wenn ein Teil zu einer anderen Rechnung gehört.
+BankSyncErrorNoPaymentRight=Sie dürfen für diese Rechnungsart keine Zahlungen buchen oder keine Bankzeilen ändern.
+BankSyncErrorNoTransferRight=Sie dürfen keine internen Umbuchungen buchen.
+BankSyncErrorNoReconcileRight=Sie dürfen keine Bankzeilen abgleichen.
+BankSyncErrorNoStatementRef=Geben Sie zuerst die Auszugsnummer ein.
+BankSyncErrorBankLineNotFound=Dolibarr-Bankzeile nicht gefunden.
+BankSyncErrorTransferAccount=Wählen Sie ein anderes offenes eigenes Bankkonto.
+BankSyncErrorTransferCurrency=Beide Konten müssen dieselbe Währung haben.
+BankSyncErrorTransferFailed=Das Buchen der Umbuchung ist fehlgeschlagen
+
+# 1.9.0
+BankSyncFieldBalance=Saldo nach der Zeile (optional)
+BankSyncBalance=Saldo
+BankSyncCommunication=Verwendungszweck
+BankSyncScore=Wertung
+BankSyncMassPay=Zugeordnete Rechnungen bezahlen
+BankSyncMassConfirm=Zuordnungen bestätigen
+BankSyncIgnoreHelp=Lässt diese Zeile aus (z. B. Bankgebühren). In Dolibarr wird nichts gebucht.
+BankSyncBalanceOpening=Anfangssaldo (Auszug)
+BankSyncBalanceClosing=Endsaldo (Auszug) am %s
+BankSyncBalanceInDolibarr=Saldo in Dolibarr am %s
+BankSyncBalanceDifference=Differenz
+BankSyncBalanceDifferenceHelp=Saldo des Auszugs minus Dolibarr-Saldo dieses Kontos am selben Tag. Sie ist 0, wenn jede Bewegung in Dolibarr gebucht ist.
+BankSyncBalanceChecks=Saldoprüfungen
+BankSyncBalanceGaps=%s Lücken im Auszug
+BankSyncBalanceGapsHelp=Zeilen, bei denen der vorherige Saldo plus Betrag nicht den Saldo der Zeile ergibt: Zeilen fehlen in diesem Import (oder wurden früher importiert) oder sind doppelt.
+BankSyncBalanceShifts=%s Tage mit neuer Differenz
+BankSyncBalanceShiftsHelp=Tage, an denen sich die Differenz zu Dolibarr ändert: an diesem Tag fehlt eine Bewegung in Dolibarr oder ist doppelt, hat einen anderen Betrag oder ein anderes Datum.
+BankSyncBalanceGap=Lücke %s
+BankSyncBalanceGapHelp=Saldo der vorherigen Zeile plus dieser Betrag weicht um %s vom Saldo des Auszugs ab: vor dieser Zeile fehlen Zeilen oder sind doppelt.
+BankSyncBalanceShift=Dolibarr %s
+BankSyncBalanceShiftHelp=Dolibarr-Saldo am Ende dieses Tages: %s. Differenz zum Auszug: %s, geändert seit dem Vortag: eine Bewegung dieses Tages fehlt oder ist doppelt in Dolibarr, hat einen anderen Betrag oder ein anderes Datum.
+BankSyncBalanceDolibarr=Dolibarr %s
+BankSyncBalanceDolibarrHelp=Saldo des Kontos in Dolibarr am Ende dieses Tages.
+BankSyncBalanceNone=Keine Saldospalte in diesem Auszug: ordnen Sie beim Import die Spalte „Saldo" zu, um den laufenden Saldo zu prüfen.
+
+# 2.0.0 CODA
+BankSyncCodaOperation=BankSync: CODA-Kontoauszug importieren (Anhang)
+BankSyncCodaNotCoda=%s ist keine CODA-Datei (und enthält keine).
+BankSyncCodaNoAccount=Kein offenes Bankkonto in Dolibarr mit IBAN %s: tragen Sie die IBAN in der Kontokarte ein.
+BankSyncCodaClosingMismatch=Auszug %s: die Bewegungen ergeben %s, die Bank meldet einen Endsaldo von %s. Prüfen Sie den Auszug.
+BankSyncCodaAlreadyImported=Auszug %s war bereits importiert.
+BankSyncCodaImported=Auszug %s importiert: %s Bewegungen, %s bestätigt, %s vorgeschlagen, %s zu prüfen.
+BankSyncCodaNoZip=Die PHP-Zip-Erweiterung fehlt auf dem Server: senden Sie die CODA-Dateien ungezippt.
+BankSyncCodaSenders=Erlaubte Absender von CODA-Mails
+BankSyncCodaSendersHelp=Für die E-Mail-Sammler-Aktion „CODA-Kontoauszug importieren“. E-Mail-Adressen oder Domains mit @ am Anfang (Ihre Bank, CodaBox, Ihr Buchhalter), durch Kommas getrennt. Mails anderer Absender werden übersprungen. Nichts wird automatisch gebucht: Sie bestätigen jede Zahlung weiterhin im Dashboard.
+BankSyncCodaSenderRefused=CODA-Mail übersprungen: Absender %s ist nicht erlaubt (BankSync-Einrichtung).
+BankSyncCodaNoAttachment=Keine CODA-Datei in den Anhängen gefunden.
+
+# 2.1.0 Unmatched payments
+MenuBankSyncUnmatched=Nicht zugeordnete Zahlungen
+BankSyncUnmatched=Nicht zugeordnete Zahlungen (alle Auszüge)
+BankSyncUnmatchedHelp=Auszugszeilen aller Importe, die noch nicht gebucht oder ignoriert sind, neueste zuerst. Suche nach Name, IBAN, Verwendungszweck oder Auszug, oder nach dem genauen Betrag.
+BankSyncSearchText=Name, IBAN, Verwendungszweck...
+BankSyncMoneyIn=Eingang
+BankSyncMoneyOut=Ausgang
+BankSyncStatement=Auszug
+BankSyncSuggestion=Vorschlag
+BankSyncNoUnmatched=Keine nicht zugeordneten Zahlungen.
+BankSyncPayInvoices=Rechnungen zuordnen
+BankSyncPayInvoicesHelp=Einen oder mehrere offene Belege desselben Partners ankreuzen. Gutschriften werden zuerst voll verrechnet, dann die Rechnungen von alt nach neu; die letzte kann teilweise offen bleiben. Eine Zahlung wird auf dem Konto des Auszugs erstellt und abgeglichen.
+BankSyncFilterInvoices=Nach Partner oder Referenz filtern
+BankSyncPaySelected=Ausgewählte Rechnungen bezahlen
+BankSyncSelectedTotal=Ausgewählt:
+BankSyncLeftOnPayment=noch zuzuordnen:
+BankSyncPaymentShort=mehr als die Zahlung, die ältesten werden zuerst bezahlt
+BankSyncCustomer=Kunde
+BankSyncSupplier=Lieferant
+BankSyncMultiPaid=Zahlung %s erstellt für %s (%s).
+BankSyncMultiSkipped=Für diese Zahlung nicht nötig: %s.
+BankSyncErrorMultiMixed=Nur Kundenbelege oder nur Lieferantenbelege wählen.
+BankSyncErrorMultiThirdparty=Alle gewählten Belege müssen zum selben Partner gehören.
+BankSyncErrorMultiMoreThanRemain=Die Zahlung (%s) ist höher als der offene Betrag der gewählten Belege (%s). Mehr Belege wählen.
+BankSyncUnmatchedIgnored=%s Zahlung(en) ignoriert.
+BankSyncUnmatchedNoneSelected=Mindestens eine Zahlung auswählen.
+
+# 2.2.0 Remainder and tolerance
+BankSyncRemainder=Nicht durch die Zahlung gedeckt:
+BankSyncRemainderOpen=Offen lassen
+BankSyncRemainderNote=Notiz
+BankSyncRemainderHelp=Die zuletzt bezahlte Rechnung bleibt teilweise offen oder wird mit einem der Gründe von Dolibarrs „Als bezahlt markieren“ geschlossen (gleiche Codes, auf der Rechnung sichtbar).
+BankSyncClose_discount_vat=Schließen: Skonto gewährt
+BankSyncClose_badcustomer=Schließen: Kunde zahlt nicht
+BankSyncClose_badsupplier=Schließen: Lieferant wird nicht bezahlt
+BankSyncClose_bankcharge=Schließen: Bankgebühren
+BankSyncClose_withholdingtax=Schließen: Quellensteuer
+BankSyncClose_other=Schließen: Sonstiges (Rundungsdifferenz)
+BankSyncSmallDifference=kleine Differenz, Rechnung als bezahlt geschlossen:
+BankSyncMultiClosed=Mit Grund geschlossen: %s.
+BankSyncMultiDifference=Differenz von %s akzeptiert (innerhalb der Toleranz).
+BankSyncErrorCloseCode=Unbekannter Grund zum Schließen der Rechnung.
+BankSyncPayTolerance=Toleranz Zahlungsdifferenz
+BankSyncPayToleranceHelp=Eine Zahlung bis zu diesem Betrag über den Rechnungen wird akzeptiert (MwSt. anders gerundet) und die Rechnung als bezahlt geschlossen. Niedrigere Zahlungen können immer gebucht werden: der Rest bleibt offen oder wird mit Grund geschlossen.
+
+# 2.3.0 Excess as available credit
+BankSyncToCredit=Rest als verfügbares Guthaben behalten:
+BankSyncToCreditHelp=Die zuletzt bezahlte Rechnung erhält den ganzen Rest und wird geschlossen; der Rest wird verfügbares Guthaben dieses Partners, wie „Überzahlung in Guthaben umwandeln“ auf der Rechnung. Später auf einer Rechnung über Rabatte verwenden.
+BankSyncMultiCredit=%s als verfügbares Guthaben behalten.
+BankSyncErrorCreditStandardOnly=Verfügbares Guthaben ist nur aus einer Standardrechnung möglich.
+
+# 2.4.0 To link tab
+BankSyncTabUnmatched=Zuzuordnen
+BankSyncUnmatchedThis=Zuzuordnende Zahlungen (dieser Auszug)
+BankSyncUnmatchedAll=Zuzuordnende Zahlungen (alle Auszüge)
+BankSyncSearchAllStatements=Alle Auszüge durchsuchen
+BankSyncUnmatchedHelpThis=Zeilen von Auszug %s, die noch nicht gebucht oder ignoriert sind.
+BankSyncUnmatchedHelpAll=Zeilen aller Auszüge, die noch nicht gebucht oder ignoriert sind; die Spalte Auszug zeigt die Herkunft.
+
+# 2.5.0 Progress and line details
+BankSyncProgressTitle=Fortschritt
+BankSyncProgress=Gebucht %s von %s - zuzuordnen %s - ignoriert %s
+BankSyncStatementDone=Fertig
+BankSyncLineDetail=Zeilendetails
+BankSyncLineFromFile=In der Bankdatei
+BankSyncLineInDolibarr=In Dolibarr
+BankSyncRawLine=Originalzeile
+BankSyncBankEntry=Bankbuchung
+BankSyncCheckOk=OK
+BankSyncDaysApart=%s Tag(e) Unterschied
+BankSyncAmountDiffers=Betrag abweichend
+BankSyncNotReconciledWithStatement=nicht mit diesem Auszug abgeglichen
+BankSyncBookedOldVersion=Von einer BankSync-Version vor 1.8.0 gebucht: die Bankbuchung ist nicht bekannt.
+BankSyncNotBooked=Noch nicht gebucht
+BankSyncLinePaidDocuments=Mit dieser Zeile bezahlt
+BankSyncPaidHere=Mit dieser Zeile bezahlt
+
+# 2.6.0 Link to existing bank entries
+BankSyncExistingEntries=Bereits in Dolibarr: Bankbuchungen mit diesem Betrag
+BankSyncExistingEntriesWarning=Es gibt bereits %s nicht abgeglichene Bankbuchung(en) mit diesem Betrag in Dolibarr. Ist diese Zahlung eine davon, unten verknüpfen: eine Rechnung erneut zu bezahlen würde sie doppelt buchen.
+BankSyncBehindEntry=Zahlung / Partner
+BankSyncLinkEntry=Verknüpfen
+BankSyncLinkEntryHelp=Verknüpft diese Auszugszeile mit dieser bestehenden Bankbuchung und gleicht sie ab. Es wird keine neue Zahlung erstellt.
+BankSyncEntryLinked=Mit der bestehenden Bankbuchung verknüpft.
+BankSyncErrorBankEntryNotAllowed=Diese Bankbuchung kann nicht verknüpft werden: anderes Konto, bereits abgeglichen oder verwendet, oder Betrag/Datum zu weit entfernt.
+
+# 2.6.1 Find an existing payment
+BankSyncFindPayment=Bestehende Zahlung suchen
+BankSyncFindPaymentPlaceholder=Zahlungsref., Rechnungsref., Kunde/Lieferant oder Betrag
+BankSyncFindPaymentNone=Keine Zahlung gefunden.
+BankSyncReasonNoBankEntry=Zahlung hat keine Bankbuchung
+BankSyncReasonOtherAccount=auf Konto %s gebucht
+BankSyncReasonUsed=bereits mit einer Zeile von Auszug %s verknüpft
+BankSyncReasonReconciled=bereits abgeglichen (Auszug %s)
+BankSyncReasonAmount=Betrag %s statt %s
+
+# 2.7.0 Link from the bank entry
+BankSyncPickLine=Mit Kontoauszugszeile verknüpfen
+BankSyncPickAllDates=Alle Daten anzeigen (nicht nur 60 Tage davor/danach)
+BankSyncPickNone=Keine unverknüpfte Auszugszeile mit diesem Betrag auf diesem Konto. Erst den Auszug importieren oder „alle Daten" ankreuzen.
+BankSyncLinkedToStatement=Mit einer Zeile von Auszug %s verknüpft
+BankSyncNotLinked=Nicht mit einer Auszugszeile verknüpft
+
+# 2.8.0 Cancel out
+BankSyncMassCancelOut=Gegeneinander aufheben
+BankSyncCancelOut=Aufheben
+BankSyncCancelOutHelp=Beide Zeilen verschwinden aus den Listen; in Dolibarr wird nichts gebucht (Geld rein und wieder raus). In den Zeilendetails rückgängig zu machen.
+BankSyncCancelCandidates=Gegenbetrag auf diesem Konto (Rückzahlung, Rücklastschrift)
+BankSyncCancelNeedTwo=Mindestens zwei Zeilen wählen, die zusammen null ergeben.
+BankSyncCancelNotOpen=Nur nicht gebuchte und nicht ignorierte Zeilen können aufgehoben werden.
+BankSyncCancelOtherAccount=Die Zeilen sind auf verschiedenen Bankkonten.
+BankSyncCancelNotZero=Die gewählten Zeilen ergeben nicht null (Summe %s).
+BankSyncCancelDone=%s Zeilen gegeneinander aufgehoben.
+BankSyncCancelUndone=Aufhebung rückgängig: die Zeilen sind wieder unter Zuzuordnen.
+BankSyncCancelled=Aufgehoben (nichts gebucht)
+BankSyncCancelledAgainst=Aufgehoben gegen
+BankSyncCancelUndo=Aufhebung rückgängig machen
+
+# 2.9.0 Statements per month, comparison bank - Dolibarr
+BankSyncCompareTitle=Vergleich Bank und Dolibarr
+BankSyncCompareNone=Noch keine Kontoauszüge für ein Bankkonto importiert.
+BankSyncAllMonths=Alle Monate
+BankSyncOnlyDifferent=Nur Monate mit Abweichungen
+BankSyncCompareAllOk=Bank und Dolibarr stimmen von %s bis %s überein: jede Bewegung ist in beiden vorhanden.
+BankSyncCompareFirstBad=Die erste Abweichung liegt im %s. %s von %s Monaten haben Abweichungen. Beginnen Sie mit dem ältesten Monat.
+BankSyncCompareStart=Vor der ersten Auszugszeile (%s) wich der Saldo bereits um %s ab (Bank minus Dolibarr): Prüfen Sie den Anfangssaldo des Bankkontos in Dolibarr oder importieren Sie ältere Auszüge.
+BankSyncMovesBank=Bewegungen Bank
+BankSyncMovesDolibarr=Bewegungen Dolibarr
+BankSyncMonthDiffHelp=Nur die Bewegungen dieses Monats: Bank minus Dolibarr (Wertstellung).
+BankSyncCause=Ursache
+BankSyncEndBank=Endsaldo Bank
+BankSyncEndDolibarr=Endsaldo Dolibarr
+BankSyncEndDiff=Saldoabweichung
+BankSyncEndDiffHelp=Wird von Monat zu Monat übertragen: eine alte Abweichung bleibt sichtbar, bis sie gelöst ist.
+BankSyncNoStatement=keine Auszugszeilen
+BankSyncNbOnlyBank=%s nur bei der Bank
+BankSyncNbOnlyDolibarr=%s nur in Dolibarr
+BankSyncNbOther=%s mit anderem Betrag oder Monat
+BankSyncNbUnlinked=%s in beiden gefunden, noch nicht verknüpft
+BankSyncNbStatements=%s Auszüge
+BankSyncMissingLines=Auszugszeilen fehlen oder sind doppelt: %s
+BankSyncMissingLinesHelp=Der Banksaldo ergibt sich nicht aus den importierten Zeilen: Importieren Sie den Auszug dieses Zeitraums erneut, um fehlende Zeilen zu ergänzen.
+BankSyncOnlyBank=Nur bei der Bank (nicht in Dolibarr gebucht)
+BankSyncOnlyDolibarr=Nur in Dolibarr (nicht auf dem Auszug)
+BankSyncOther=Anderer Betrag oder anderer Monat
+BankSyncOtherHelp=Die Bewegung ist in beiden vorhanden, aber mit anderem Betrag oder in einem anderen Monat. Im letzten Fall erscheint sie in beiden Monaten und gleicht sich aus.
+BankSyncNotLinkedYet=In beiden, noch nicht verknüpft
+BankSyncNotLinkedYetHelp=Vorgeschlagene Übereinstimmung oder gleicher Betrag innerhalb der Datumstoleranz. Verursacht keine Abweichung; öffnen Sie die Zeile zum Verknüpfen.
+BankSyncWhyIgnored=In BankSync ignoriert
+BankSyncWhyCancelled=Mit einer Zeile eines anderen Monats verrechnet
+BankSyncWhyDeleted=War gebucht, aber die Bankbuchung wurde in Dolibarr gelöscht
+BankSyncWhyReconciled=Manuell mit Auszug %s abgeglichen
+BankSyncMaybeDouble=Möglicherweise doppelt gebucht
+BankSyncOtherEntry=andere Buchung
+BankSyncImportedOn=Importiert am
+BankSyncSplitMonths=Nach Monat aufteilen
+BankSyncSplitMonthsLabel=Ein Kontoauszug pro Monat (Nummer = Jahr und Monat, z. B. 202612)
+BankSyncSplitMonthsHelp=Eine Datei über einen längeren Zeitraum wird zu einem Auszug pro Monat. Neue Zeilen eines bereits importierten Monats werden dessen Auszug hinzugefügt.
+BankSyncSplitConfirm=Diesen Auszug in %s Auszüge aufteilen, einen pro Monat? Buchungen und Zuordnungen bleiben erhalten. Bereits mit dieser Nummer abgeglichene Buchungen erhalten die Nummer ihres Monats.
+BankSyncSplitDone=In %s Auszüge aufgeteilt, einen pro Monat.
+BankSyncSplitRenumbered=%s abgeglichene Bankbuchungen erhielten die Nummer ihres Monats.
+BankSyncSplitNothing=Dieser Auszug kann nicht nach Monat aufgeteilt werden.
+BankSyncSpansMonths=Dieser Auszug umfasst %s Monate (%s bis %s). Teilen Sie ihn für eine bessere Übersicht nach Monat auf.
+BankSyncSpansMonthsShort=Umfasst mehr als einen Monat: zum Aufteilen öffnen
+
+# 2.10.0 Suggested internal transfers
+BankSyncInternalTransferTo=Interne Umbuchung nach %s
+BankSyncInternalTransferFrom=Interne Umbuchung von %s
+BankSyncOtherAccount=Anderes Konto
+BankSyncMassBookTransfers=Vorgeschlagene interne Umbuchungen buchen
+BankSyncTransferWhyIban=Interne Umbuchung: IBAN eines eigenen Kontos
+BankSyncTransferWhyLearned=Interne Umbuchung: gleiche Gegenpartei wie eine früher gebuchte Umbuchung
+BankSyncTransferWhyMirror=Interne Umbuchung: Gegenbetrag auf einem anderen eigenen Konto
+BankSyncTransferWhyName=Interne Umbuchung: Gegenpartei ist Ihre eigene Firma
+BankSyncTransferLinkedExisting=Umbuchung von %s mit %s war bereits vom anderen Konto gebucht: verknüpft, nicht doppelt gebucht.
+
+# 2.10.2 Confirmation popup
+BankSyncTransferPopupTitle=Interne Umbuchung buchen
+BankSyncTransferPopupQuestion=Diese interne Umbuchung in Dolibarr buchen?
+BankSyncTransferPopupHelp=Dolibarr erhält eine Buchung auf beiden Konten. Wurde die Umbuchung bereits vom Auszug des anderen Kontos gebucht, wird sie nur verknüpft.
+
+# 2.10.3 Booking conflicts and unlink
+BankSyncConflictThisLine=Diese Zeile ist in Dolibarr bereits gebucht.
+BankSyncConflictOtherLine=Die Dolibarr-Buchung dieses Vorschlags ist bereits mit einer anderen Zeile verknüpft: %s (Auszug %s).
+BankSyncConflictOtherAccount=Die Dolibarr-Buchung dieses Vorschlags liegt auf einem anderen Bankkonto: %s.
+BankSyncConflictDeleted=Die Dolibarr-Buchung dieses Vorschlags existiert nicht mehr. Bitte neu analysieren.
+BankSyncConflictOpen=Öffnen
+BankSyncUnlinkButton=Verknüpfung lösen
+BankSyncUnlinkConfirm=Diese Zeile von Dolibarr lösen? Die Zeile kommt zurück zu "Zu verknüpfen". Die Zahlung oder Umbuchung in Dolibarr wird NICHT gelöscht; der Abgleich mit diesem Auszug wird aufgehoben.
+BankSyncLineUnlinked=Verknüpfung gelöst: Die Zeile kann neu verknüpft werden.
+BankSyncUnlinkNoRight=Diese Buchung ist abgeglichen und Sie haben in Dolibarr kein Recht zum Abgleichen.
+BankSyncReleased=%s Zeile(n) sind wieder bei "Zu verknüpfen", weil ihre Buchung in Dolibarr gelöscht wurde.
+
+# 2.10.4 Lines that got lost
+BankSyncImportNotStored=%s Zeile(n) konnten NICHT gespeichert werden: %s
+BankSyncImportUnreadable=%s Zeile(n) der Datei wurden nicht importiert, weil Datum oder Betrag fehlt:
+BankSyncStateOpen=Noch zu verknüpfen
+BankSyncStateIgnored=Ignoriert
+BankSyncStateBooked=Gebucht
+BankSyncStateAll=Alle Zeilen
+BankSyncRestore=Wiederherstellen
+BankSyncImportReplaced=%s Zeile(n), die eine ältere Version mit falschem Betrag gelesen hatte, wurden ersetzt.
+
+# 2.11.0 Check file
+BankSyncCheckFile=Datei prüfen
+BankSyncCheckFileHelp=Zeigt für jede Buchung der Datei, wo sie in BankSync steht. Es wird nichts importiert.
+BankSyncCheckResult=%s Buchungen in der Datei: %s in BankSync, %s fehlen, %s Zeilen nicht lesbar.
+BankSyncCheckUnreadable=Zeilen ohne lesbares Datum oder Betrag:
+BankSyncCheckFilter=Name, Text, IBAN oder Betrag suchen
+BankSyncCheckWhere=Wo in BankSync
+BankSyncCheckMissing=Fehlt
+BankSyncCheckNoStatement=ohne Auszug gespeichert
+BankSyncCheckOtherAccount=aber auf Konto %s gefunden:
+BankSyncImportRepaired=Texte von %s vorhandenen Zeile(n) repariert (Akzente, abgeschnittene Texte).

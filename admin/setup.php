@@ -13,10 +13,24 @@
  * \brief   BankSync configuration: Transfer Library keywords, tolerances, default account.
  */
 
-require_once __DIR__.'/../../../main.inc.php';
+// Load Dolibarr environment (works in htdocs/custom/banksync and in htdocs/banksync)
+$res = 0;
+if (!$res && !empty($_SERVER["CONTEXT_DOCUMENT_ROOT"])) {
+	$res = @include $_SERVER["CONTEXT_DOCUMENT_ROOT"]."/main.inc.php";
+}
+if (!$res && file_exists(__DIR__."/../../main.inc.php")) {
+	$res = @include __DIR__."/../../main.inc.php";
+}
+if (!$res && file_exists(__DIR__."/../../../main.inc.php")) {
+	$res = @include __DIR__."/../../../main.inc.php";
+}
+if (!$res) {
+	die("Include of main fails");
+}
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
 require_once __DIR__.'/../lib/banksync.lib.php';
+require_once __DIR__.'/../lib/banksync.booking.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 
 $langs->loadLangs(array('banksync@banksync', 'banks', 'admin'));
@@ -32,8 +46,12 @@ $form = new Form($db);
 if ($action == 'save' && $user->admin) {
 	$keywords = GETPOST('BANKSYNC_TRANSFER_KEYWORDS', 'alpha');
 	$tolerance = GETPOST('BANKSYNC_DATE_TOLERANCE', 'int');
+	$payTolerance = price2num(GETPOST('BANKSYNC_PAY_TOLERANCE', 'alphanohtml'));
+	dolibarr_set_const($db, 'BANKSYNC_PAY_TOLERANCE', ($payTolerance !== '' && (float) $payTolerance >= 0 ? (string) $payTolerance : '0.05'), 'chaine', 0, '', $conf->entity);
 	$defaultAccount = GETPOST('BANKSYNC_DEFAULT_ACCOUNT', 'int');
 	$paymentMode = strtoupper(trim(GETPOST('BANKSYNC_PAYMENT_MODE', 'alpha')));
+	$codaSenders = strtolower(trim(GETPOST('BANKSYNC_CODA_SENDERS', 'alphanohtml')));
+	dolibarr_set_const($db, 'BANKSYNC_CODA_SENDERS', $codaSenders, 'chaine', 0, '', $conf->entity);
 
 	dolibarr_set_const($db, 'BANKSYNC_TRANSFER_KEYWORDS', $keywords, 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'BANKSYNC_DATE_TOLERANCE', ($tolerance > 0 ? $tolerance : 3), 'chaine', 0, '', $conf->entity);
@@ -71,22 +89,31 @@ print '<table class="noborder centpercent">';
 print '<tr class="liste_titre"><th class="titlefield">'.$langs->trans("Parameter").'</th><th>'.$langs->trans("Value").'</th></tr>';
 
 print '<tr class="oddeven"><td>'.$langs->trans("BankSyncTransferKeywords").'</td><td>';
-print '<input type="text" class="flat minwidth500" name="BANKSYNC_TRANSFER_KEYWORDS" value="'.dol_escape_htmltag(!empty($conf->global->BANKSYNC_TRANSFER_KEYWORDS) ? $conf->global->BANKSYNC_TRANSFER_KEYWORDS : 'Wero, SumUp, Storting').'">';
+print '<input type="text" class="flat minwidth500" name="BANKSYNC_TRANSFER_KEYWORDS" value="'.dol_escape_htmltag(getDolGlobalString('BANKSYNC_TRANSFER_KEYWORDS') !== '' ? getDolGlobalString('BANKSYNC_TRANSFER_KEYWORDS') : 'Wero, SumUp, Storting').'">';
 print '<br><span class="opacity70">'.$langs->trans("BankSyncTransferKeywordsHelp").'</span>';
 print '</td></tr>';
 
 print '<tr class="oddeven"><td>'.$langs->trans("BankSyncDateTolerance").'</td><td>';
-print '<input type="number" class="flat maxwidth75" name="BANKSYNC_DATE_TOLERANCE" value="'.(!empty($conf->global->BANKSYNC_DATE_TOLERANCE) ? (int) $conf->global->BANKSYNC_DATE_TOLERANCE : 3).'" min="0" max="30"> ';
+print '<input type="number" class="flat maxwidth75" name="BANKSYNC_DATE_TOLERANCE" value="'.(getDolGlobalInt('BANKSYNC_DATE_TOLERANCE') ? getDolGlobalInt('BANKSYNC_DATE_TOLERANCE') : 3).'" min="0" max="30"> ';
 print '<span class="opacity70">'.$langs->trans("BankSyncDateToleranceHelp").'</span>';
 print '</td></tr>';
 
+print '<tr class="oddeven"><td>'.$langs->trans("BankSyncPayTolerance").'</td><td>';
+print '<input type="text" class="flat maxwidth75 right" name="BANKSYNC_PAY_TOLERANCE" value="'.dol_escape_htmltag(price(banksyncPayTolerance())).'"> '.$langs->getCurrencySymbol($conf->currency).' ';
+print '<span class="opacity70">'.$langs->trans("BankSyncPayToleranceHelp").'</span>';
+print '</td></tr>';
+
 print '<tr class="oddeven"><td>'.$langs->trans("BankSyncDefaultAccount").'</td><td>';
-print $form->selectarray('BANKSYNC_DEFAULT_ACCOUNT', $accounts, !empty($conf->global->BANKSYNC_DEFAULT_ACCOUNT) ? $conf->global->BANKSYNC_DEFAULT_ACCOUNT : '', 1, 0, 0, '', 0, 0, 0, '', 'minwidth300');
+print $form->selectarray('BANKSYNC_DEFAULT_ACCOUNT', $accounts, getDolGlobalString('BANKSYNC_DEFAULT_ACCOUNT'), 1, 0, 0, '', 0, 0, 0, '', 'minwidth300');
 print '</td></tr>';
 
 print '<tr class="oddeven"><td>'.$langs->trans("BankSyncPaymentMode").'</td><td>';
-print '<input type="text" class="flat maxwidth100" name="BANKSYNC_PAYMENT_MODE" value="'.dol_escape_htmltag(!empty($conf->global->BANKSYNC_PAYMENT_MODE) ? $conf->global->BANKSYNC_PAYMENT_MODE : 'VIR').'"> ';
+print '<input type="text" class="flat maxwidth100" name="BANKSYNC_PAYMENT_MODE" value="'.dol_escape_htmltag(getDolGlobalString('BANKSYNC_PAYMENT_MODE') !== '' ? getDolGlobalString('BANKSYNC_PAYMENT_MODE') : 'VIR').'"> ';
 print '<span class="opacity70">'.$langs->trans("BankSyncPaymentModeHelp").'</span>';
+print '</td></tr>';
+
+print '<tr class="oddeven"><td>'.$form->textwithpicto($langs->trans("BankSyncCodaSenders"), $langs->trans("BankSyncCodaSendersHelp")).'</td><td>';
+print '<input type="text" class="flat minwidth500" name="BANKSYNC_CODA_SENDERS" value="'.dol_escape_htmltag(getDolGlobalString('BANKSYNC_CODA_SENDERS')).'" placeholder="coda@bank.example, @accountant.example">';
 print '</td></tr>';
 
 print '</table>';

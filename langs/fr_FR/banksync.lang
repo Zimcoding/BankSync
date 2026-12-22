@@ -23,7 +23,7 @@ BankSyncFieldCounterpartyAccount=Compte du tiers (IBAN)
 BankSyncFieldMovementType=Type de mouvement
 BankSyncNotUsed=Non utilisé
 BankSyncAnalyze=Importer et analyser
-BankSyncImportHelp=Formats pris en charge : CSV et TSV. BankSync détecte le séparateur et associe automatiquement les noms de colonnes connus (néerlandais, allemand, français, anglais) ; l'association peut être ajustée à l'étape suivante. Chaque mouvement est haché et ne peut donc jamais être importé deux fois.
+BankSyncImportHelp=Formats pris en charge : CODA belge (.cod, aussi dans un .zip) et CSV/TSV. Un fichier CODA est importé directement : le compte bancaire est trouvé par son IBAN, le solde et la communication structurée viennent du fichier. Pour le CSV, BankSync détecte le séparateur et associe automatiquement les noms de colonnes connus (néerlandais, allemand, français, anglais) ; l'association peut être ajustée à l'étape suivante. Chaque mouvement n'est importé qu'une fois.
 BankSyncImportDone=%s nouveau(x) mouvement(s) importé(s) ; %s doublon(s) ignoré(s).
 BankSyncDashboardTitle=Tableau de synchronisation
 BankSyncNbLines=Lignes
@@ -56,8 +56,8 @@ BankSyncMatchConfirmed=Correspondance confirmée et déplacée dans l'onglet Vé
 BankSyncTransferVerified=Virement vérifié : ligne déplacée dans l'onglet Vérifiés.
 BankSyncPaymentCreated=Paiement %s créé pour la facture %s (montant %s) et lié au compte bancaire « %s ».
 BankSyncInvoiceMarkedPaid=La facture %s a été marquée comme payée.
-BankSyncUpdatePaymentHelp=Crée un paiement Dolibarr pour la facture correspondante, l'enregistre sur le compte bancaire choisi et marque la facture payée lorsqu'elle est entièrement couverte.
-BankSyncConfirmOnlyHelp=Marque uniquement cette ligne comme vérifiée. Aucun paiement n'est créé et la facture n'est pas modifiée.
+BankSyncUpdatePaymentHelp=Crée le paiement Dolibarr de la facture associée sur le compte de ce relevé et le rapproche avec le numéro de relevé. La facture passe à payée quand il ne reste rien à payer. Refusé si l'argent va dans le mauvais sens ou si le montant dépasse le reste à payer.
+BankSyncConfirmOnlyHelp=Confirme l'association. S'il s'agit d'un mouvement bancaire ou d'un paiement existant, cette ligne bancaire est rapprochée avec le numéro de relevé. Aucun paiement n'est créé.
 BankSyncDashboardHelp=Suggéré = BankSync pense que cette ligne correspond à une facture/paiement (à vérifier et confirmer). Mettre à jour le paiement = crée le paiement Dolibarr, l'enregistre sur le compte bancaire et marque la facture payée si elle est entièrement couverte. Confirmer la correspondance = marque seulement la ligne comme vérifiée, sans créer de paiement. Ignorer = exclut la ligne (ex. frais bancaires). Virements = argent entre vos propres comptes.
 BankSyncOrphanReason=Statut
 BankSyncOrphanExplanation=Ce paiement Dolibarr n'a pas de contrepartie dans le relevé importé.
@@ -69,7 +69,7 @@ BankSyncDateTolerance=Tolérance de date (jours)
 BankSyncDateToleranceHelp=Nombre maximal de jours entre une date du relevé et une date Dolibarr pour une correspondance automatique.
 BankSyncDefaultAccount=Compte bancaire par défaut
 BankSyncErrorNoFile=Aucun fichier téléversé.
-BankSyncErrorBadExtension=Seuls les fichiers .csv, .tsv et .txt sont pris en charge.
+BankSyncErrorBadExtension=Seuls les fichiers .cod, .coda, .zip, .csv, .tsv et .txt sont pris en charge.
 BankSyncErrorUploadFailed=Le fichier téléversé n'a pas pu être enregistré.
 BankSyncErrorMappingRequired=Les colonnes Date et Montant sont obligatoires.
 BankSyncErrorNoLines=Aucune ligne valide trouvée. Vérifiez l'association des colonnes (date et montant).
@@ -108,7 +108,7 @@ BankSyncLinkInvoice=Lier une facture
 BankSyncLinkInvoiceHelp=Lie une facture à ce virement pour comparer les deux côtés ici. Aucun paiement n'est créé.
 BankSyncInvoiceLinked=Facture %s liée au virement pour comparaison.
 BankSyncTransferLinkCleared=Lien de document retiré du virement.
-BankSyncTransferVerifyHelp=Marque ce virement (et sa contrepartie) comme vérifié et le déplace dans l'onglet Vérifiés. Aucun paiement n'est créé.
+BankSyncTransferVerifyHelp=Marque ce virement comme vérifié. S'il est associé à un mouvement bancaire existant, celui-ci est rapproché. Utilisez « Virement vers/depuis » pour enregistrer un virement avec un de vos comptes.
 BankSyncTabInvoices=Factures ouvertes
 BankSyncTransferList=Virements à vérifier
 BankSyncDocLinked=Document Dolibarr
@@ -136,3 +136,289 @@ BankSyncTo=Vers
 BankSyncVerifiedTransfers=Virements vérifiés
 BankSyncVerifiedMark=Vérifié par BankSync
 BankSyncCheckmarkCol=BankSync
+
+# 1.8.0
+BankSyncStatementRef=Numéro de relevé
+BankSyncStatementRefHelp=Numéro du relevé bancaire, utilisé comme numéro de relevé lors du rapprochement dans Dolibarr (Banque > Rapprocher). Vide, il devient l'année et le mois de la dernière ligne, p.ex. 202612.
+BankSyncBooked=Comptabilisé
+BankSyncReconciled=Rapproché
+BankSyncReconciledWith=Rapproché avec le relevé %s.
+BankSyncReconcileVerified=Rapprocher les lignes vérifiées
+BankSyncReconcileVerifiedHelp=Marque les lignes bancaires Dolibarr de toutes les lignes vérifiées comme rapprochées avec le numéro de relevé. Les lignes associées à un mouvement bancaire existant y sont d'abord liées.
+BankSyncLinesReconciled=%s lignes bancaires rapprochées avec le relevé %s.
+BankSyncCreditNote=Avoir
+BankSyncDocSupplierInvoice=Facture fournisseur
+BankSyncDocSupplierPayment=Paiement fournisseur
+BankSyncTransferTo=Virement
+BankSyncBookTransferTo=Virement vers
+BankSyncBookTransferFrom=Virement depuis
+BankSyncBookTransferHelp=Enregistre cette ligne comme virement entre ce compte et le compte choisi : une ligne sur chaque compte, liées entre elles, comme Banque > Virement interne.
+BankSyncBookTransferConfirm=Enregistrer cette ligne comme virement interne avec le compte choisi ?
+BankSyncTransferBooked=Virement de %s avec %s enregistré.
+BankSyncTransferLabel=Virement de %s vers %s
+BankSyncErrorLineAlreadyBooked=Cette ligne est déjà comptabilisée dans Dolibarr (ou son mouvement bancaire est utilisé par une autre ligne).
+BankSyncErrorInvoiceNotOpen=La facture n'est pas ouverte (non validée ou déjà payée).
+BankSyncErrorWrongDirection=L'argent va dans le mauvais sens pour la facture %s : une entrée paie une facture client ou un avoir fournisseur, une sortie paie une facture fournisseur ou un avoir client.
+BankSyncErrorMoreThanRemain=Le montant %s dépasse le reste à payer de la facture %s (%s). Enregistrez-le manuellement si une partie concerne une autre facture.
+BankSyncErrorNoPaymentRight=Vous n'avez pas le droit d'enregistrer des paiements pour ce type de facture ou de modifier les lignes bancaires.
+BankSyncErrorNoTransferRight=Vous n'avez pas le droit d'enregistrer des virements internes.
+BankSyncErrorNoReconcileRight=Vous n'avez pas le droit de rapprocher des lignes bancaires.
+BankSyncErrorNoStatementRef=Renseignez d'abord le numéro de relevé.
+BankSyncErrorBankLineNotFound=Ligne bancaire Dolibarr introuvable.
+BankSyncErrorTransferAccount=Choisissez un autre compte bancaire ouvert de la société.
+BankSyncErrorTransferCurrency=Les deux comptes doivent avoir la même devise.
+BankSyncErrorTransferFailed=L'enregistrement du virement a échoué
+
+# 1.9.0
+BankSyncFieldBalance=Solde après la ligne (optionnel)
+BankSyncBalance=Solde
+BankSyncCommunication=Communication
+BankSyncScore=Score
+BankSyncMassPay=Payer les factures associées
+BankSyncMassConfirm=Confirmer les associations
+BankSyncIgnoreHelp=Écarte cette ligne (p.ex. frais bancaires). Rien n'est enregistré dans Dolibarr.
+BankSyncBalanceOpening=Solde initial (relevé)
+BankSyncBalanceClosing=Solde final (relevé) au %s
+BankSyncBalanceInDolibarr=Solde dans Dolibarr au %s
+BankSyncBalanceDifference=Écart
+BankSyncBalanceDifferenceHelp=Solde du relevé moins le solde Dolibarr de ce compte le même jour. Il vaut 0 quand chaque mouvement est enregistré dans Dolibarr.
+BankSyncBalanceChecks=Contrôles du solde
+BankSyncBalanceGaps=%s trous dans le relevé
+BankSyncBalanceGapsHelp=Lignes où le solde précédent plus le montant ne donne pas le solde de la ligne : des lignes manquent dans cet import (ou ont été importées avant) ou sont en double.
+BankSyncBalanceShifts=%s jours avec un nouvel écart
+BankSyncBalanceShiftsHelp=Jours où l'écart avec Dolibarr change : ce jour-là un mouvement manque ou est en double dans Dolibarr, a un autre montant ou une autre date.
+BankSyncBalanceGap=Trou %s
+BankSyncBalanceGapHelp=Le solde de la ligne précédente plus ce montant diffère de %s du solde du relevé : des lignes manquent ou sont en double avant celle-ci.
+BankSyncBalanceShift=Dolibarr %s
+BankSyncBalanceShiftHelp=Solde Dolibarr en fin de journée : %s. Écart avec le relevé : %s, changé depuis la veille : un mouvement de ce jour manque ou est en double dans Dolibarr, a un autre montant ou une autre date.
+BankSyncBalanceDolibarr=Dolibarr %s
+BankSyncBalanceDolibarrHelp=Solde du compte dans Dolibarr en fin de journée.
+BankSyncBalanceNone=Pas de colonne solde dans ce relevé : associez la colonne « Solde » à l'import pour contrôler le solde courant.
+
+# 2.0.0 CODA
+BankSyncCodaOperation=BankSync : importer l'extrait CODA (pièce jointe)
+BankSyncCodaNotCoda=%s n'est pas un fichier CODA (et n'en contient pas).
+BankSyncCodaNoAccount=Aucun compte bancaire ouvert dans Dolibarr avec l'IBAN %s : ajoutez l'IBAN sur la fiche du compte.
+BankSyncCodaClosingMismatch=Extrait %s : les mouvements donnent %s mais la banque indique un solde final de %s. Vérifiez l'extrait.
+BankSyncCodaAlreadyImported=L'extrait %s était déjà importé.
+BankSyncCodaImported=Extrait %s importé : %s mouvements, %s vérifiés, %s proposés, %s à contrôler.
+BankSyncCodaNoZip=L'extension PHP zip manque sur le serveur : envoyez les fichiers CODA non compressés.
+BankSyncCodaSenders=Expéditeurs autorisés des mails CODA
+BankSyncCodaSendersHelp=Pour l'opération du collecteur d'e-mails « importer l'extrait CODA ». Adresses e-mail ou domaines commençant par @ (votre banque, CodaBox, votre comptable), séparés par des virgules. Les mails d'autres expéditeurs sont ignorés. Rien n'est comptabilisé automatiquement : vous confirmez toujours chaque paiement sur le tableau de bord.
+BankSyncCodaSenderRefused=Mail CODA ignoré : l'expéditeur %s n'est pas autorisé (configuration BankSync).
+BankSyncCodaNoAttachment=Aucun fichier CODA dans les pièces jointes.
+
+# 2.1.0 Unmatched payments
+MenuBankSyncUnmatched=Paiements non rapprochés
+BankSyncUnmatched=Paiements non rapprochés (tous les relevés)
+BankSyncUnmatchedHelp=Lignes de relevé de tous les imports pas encore comptabilisées ni ignorées, les plus récentes d'abord. Recherche sur nom, IBAN, communication ou relevé, ou sur le montant exact.
+BankSyncSearchText=Nom, IBAN, communication...
+BankSyncMoneyIn=Reçu
+BankSyncMoneyOut=Payé
+BankSyncStatement=Relevé
+BankSyncSuggestion=Proposition
+BankSyncNoUnmatched=Aucun paiement non rapproché.
+BankSyncPayInvoices=Lier des factures
+BankSyncPayInvoicesHelp=Cochez un ou plusieurs documents ouverts du même tiers. Les avoirs sont d'abord imputés en entier, puis les factures de la plus ancienne à la plus récente ; la dernière peut rester partiellement ouverte. Un seul paiement est créé sur le compte du relevé et rapproché.
+BankSyncFilterInvoices=Filtrer sur tiers ou référence
+BankSyncPaySelected=Payer les factures cochées
+BankSyncSelectedTotal=Sélection :
+BankSyncLeftOnPayment=reste à affecter :
+BankSyncPaymentShort=plus que le paiement, les plus anciennes sont payées d'abord
+BankSyncCustomer=Client
+BankSyncSupplier=Fournisseur
+BankSyncMultiPaid=Paiement %s créé pour %s (%s).
+BankSyncMultiSkipped=Pas nécessaire pour ce paiement : %s.
+BankSyncErrorMultiMixed=Choisissez uniquement des documents clients ou uniquement des documents fournisseurs.
+BankSyncErrorMultiThirdparty=Tous les documents choisis doivent appartenir au même tiers.
+BankSyncErrorMultiMoreThanRemain=Le paiement (%s) dépasse le reste à payer des documents choisis (%s). Choisissez plus de documents.
+BankSyncUnmatchedIgnored=%s paiement(s) ignoré(s).
+BankSyncUnmatchedNoneSelected=Cochez au moins un paiement.
+
+# 2.2.0 Remainder and tolerance
+BankSyncRemainder=Non couvert par le paiement :
+BankSyncRemainderOpen=Laisser ouvert
+BankSyncRemainderNote=Note
+BankSyncRemainderHelp=La dernière facture payée reste partiellement ouverte, ou est classée payée avec une des raisons de « Classer payée » de Dolibarr (mêmes codes, visibles sur la facture).
+BankSyncClose_discount_vat=Classer : escompte accordé
+BankSyncClose_badcustomer=Classer : le client ne paiera pas
+BankSyncClose_badsupplier=Classer : le fournisseur ne sera pas payé
+BankSyncClose_bankcharge=Classer : frais bancaires
+BankSyncClose_withholdingtax=Classer : retenue à la source
+BankSyncClose_other=Classer : autre (écart d'arrondi)
+BankSyncSmallDifference=petit écart, facture classée payée :
+BankSyncMultiClosed=Classée avec une raison : %s.
+BankSyncMultiDifference=Écart de %s accepté (dans la tolérance).
+BankSyncErrorCloseCode=Raison de classement inconnue.
+BankSyncPayTolerance=Tolérance d'écart de paiement
+BankSyncPayToleranceHelp=Un paiement jusqu'à ce montant au-dessus des factures est accepté (TVA arrondie autrement) et la facture est classée payée. Un paiement inférieur peut toujours être comptabilisé : le reste reste ouvert ou est classé avec une raison.
+
+# 2.3.0 Excess as available credit
+BankSyncToCredit=Garder le reste comme crédit disponible :
+BankSyncToCreditHelp=La dernière facture payée reçoit tout le reste et est classée ; le reste devient un crédit disponible de ce tiers, comme « Convertir le trop-perçu en crédit disponible » sur la facture. À utiliser plus tard sur une facture via Remises.
+BankSyncMultiCredit=%s gardé comme crédit disponible.
+BankSyncErrorCreditStandardOnly=Un crédit disponible n'est possible qu'à partir d'une facture standard.
+
+# 2.4.0 To link tab
+BankSyncTabUnmatched=À lier
+BankSyncUnmatchedThis=Paiements à lier (ce relevé)
+BankSyncUnmatchedAll=Paiements à lier (tous les relevés)
+BankSyncSearchAllStatements=Chercher dans tous les relevés
+BankSyncUnmatchedHelpThis=Lignes du relevé %s pas encore comptabilisées ni ignorées.
+BankSyncUnmatchedHelpAll=Lignes de tous les relevés pas encore comptabilisées ni ignorées ; la colonne Relevé montre leur origine.
+
+# 2.5.0 Progress and line details
+BankSyncProgressTitle=Avancement
+BankSyncProgress=Comptabilisé %s sur %s - à lier %s - ignoré %s
+BankSyncStatementDone=Terminé
+BankSyncLineDetail=Détail de la ligne
+BankSyncLineFromFile=Dans le fichier bancaire
+BankSyncLineInDolibarr=Dans Dolibarr
+BankSyncRawLine=Ligne d'origine
+BankSyncBankEntry=Écriture bancaire
+BankSyncCheckOk=OK
+BankSyncDaysApart=%s jour(s) d'écart
+BankSyncAmountDiffers=montant différent
+BankSyncNotReconciledWithStatement=pas rapproché avec ce relevé
+BankSyncBookedOldVersion=Comptabilisé par une version de BankSync antérieure à 1.8.0 : l'écriture bancaire n'est pas connue.
+BankSyncNotBooked=Pas encore comptabilisé
+BankSyncLinePaidDocuments=Payé avec cette ligne
+BankSyncPaidHere=Payé avec cette ligne
+
+# 2.6.0 Link to existing bank entries
+BankSyncExistingEntries=Déjà dans Dolibarr : écritures bancaires de ce montant
+BankSyncExistingEntriesWarning=%s écriture(s) bancaire(s) de ce montant existent déjà dans Dolibarr et ne sont pas rapprochées. Si ce paiement en fait partie, liez-la ci-dessous : payer à nouveau une facture la comptabiliserait deux fois.
+BankSyncBehindEntry=Paiement / tiers
+BankSyncLinkEntry=Lier
+BankSyncLinkEntryHelp=Lie cette ligne de relevé à cette écriture bancaire existante et la rapproche. Aucun nouveau paiement n'est créé.
+BankSyncEntryLinked=Liée à l'écriture bancaire existante.
+BankSyncErrorBankEntryNotAllowed=Cette écriture ne peut pas être liée : autre compte, déjà rapprochée ou utilisée, ou montant/date trop éloignés.
+
+# 2.6.1 Find an existing payment
+BankSyncFindPayment=Chercher un paiement existant
+BankSyncFindPaymentPlaceholder=Réf. paiement, réf. facture, client/fournisseur ou montant
+BankSyncFindPaymentNone=Aucun paiement trouvé.
+BankSyncReasonNoBankEntry=le paiement n'a pas d'écriture bancaire
+BankSyncReasonOtherAccount=comptabilisé sur le compte %s
+BankSyncReasonUsed=déjà lié à une ligne du relevé %s
+BankSyncReasonReconciled=déjà rapproché (relevé %s)
+BankSyncReasonAmount=montant %s au lieu de %s
+
+# 2.7.0 Link from the bank entry
+BankSyncPickLine=Lier à une ligne de relevé
+BankSyncPickAllDates=Toutes les dates (pas seulement 60 jours autour)
+BankSyncPickNone=Aucune ligne de relevé non liée de ce montant sur ce compte. Importez d'abord le relevé ou cochez « toutes les dates ».
+BankSyncLinkedToStatement=Liée à une ligne du relevé %s
+BankSyncNotLinked=Pas liée à une ligne de relevé
+
+# 2.8.0 Cancel out
+BankSyncMassCancelOut=Compenser entre elles
+BankSyncCancelOut=Compenser
+BankSyncCancelOutHelp=Les deux lignes quittent les listes ; rien n'est comptabilisé dans Dolibarr (argent entré puis ressorti). Annulable dans le détail de la ligne.
+BankSyncCancelCandidates=Montant opposé sur ce compte (remboursement, paiement retourné)
+BankSyncCancelNeedTwo=Sélectionnez au moins deux lignes dont la somme est zéro.
+BankSyncCancelNotOpen=Seules les lignes non comptabilisées et non ignorées peuvent être compensées.
+BankSyncCancelOtherAccount=Les lignes sont sur des comptes bancaires différents.
+BankSyncCancelNotZero=Les lignes sélectionnées ne totalisent pas zéro (total %s).
+BankSyncCancelDone=%s lignes compensées entre elles.
+BankSyncCancelUndone=Compensation annulée : les lignes sont de retour dans À lier.
+BankSyncCancelled=Compensée (rien comptabilisé)
+BankSyncCancelledAgainst=Compensée avec
+BankSyncCancelUndo=Annuler la compensation
+
+# 2.9.0 Statements per month, comparison bank - Dolibarr
+BankSyncCompareTitle=Comparaison banque et Dolibarr
+BankSyncCompareNone=Aucun extrait importé pour un compte bancaire.
+BankSyncAllMonths=Tous les mois
+BankSyncOnlyDifferent=Uniquement les mois avec des différences
+BankSyncCompareAllOk=La banque et Dolibarr concordent du %s au %s : chaque mouvement est présent des deux côtés.
+BankSyncCompareFirstBad=La première différence se trouve en %s. %s mois sur %s présentent des différences. Commencez par le plus ancien.
+BankSyncCompareStart=Avant la première ligne d'extrait (%s), le solde différait déjà de %s (banque moins Dolibarr) : vérifiez le solde initial du compte dans Dolibarr ou importez des extraits plus anciens.
+BankSyncMovesBank=Mouvements banque
+BankSyncMovesDolibarr=Mouvements Dolibarr
+BankSyncMonthDiffHelp=Mouvements de ce mois uniquement : banque moins Dolibarr (date de valeur).
+BankSyncCause=Cause
+BankSyncEndBank=Solde final banque
+BankSyncEndDolibarr=Solde final Dolibarr
+BankSyncEndDiff=Différence de solde
+BankSyncEndDiffHelp=Se reporte de mois en mois : une ancienne différence reste visible jusqu'à sa résolution.
+BankSyncNoStatement=aucune ligne d'extrait
+BankSyncNbOnlyBank=%s uniquement à la banque
+BankSyncNbOnlyDolibarr=%s uniquement dans Dolibarr
+BankSyncNbOther=%s avec un autre montant ou mois
+BankSyncNbUnlinked=%s trouvés des deux côtés, pas encore liés
+BankSyncNbStatements=%s extraits
+BankSyncMissingLines=Lignes d'extrait manquantes ou en double : %s
+BankSyncMissingLinesHelp=Le solde de la banque ne découle pas des lignes importées : réimportez l'extrait de cette période pour ajouter les lignes manquantes.
+BankSyncOnlyBank=Uniquement à la banque (non comptabilisé dans Dolibarr)
+BankSyncOnlyDolibarr=Uniquement dans Dolibarr (pas sur l'extrait)
+BankSyncOther=Autre montant ou autre mois
+BankSyncOtherHelp=Le mouvement est présent des deux côtés, mais avec un autre montant ou daté d'un autre mois. Dans ce dernier cas il apparaît dans les deux mois et se compense.
+BankSyncNotLinkedYet=Des deux côtés, pas encore liés
+BankSyncNotLinkedYetHelp=Correspondance suggérée, ou même montant dans la tolérance de date. Ne cause pas de différence ; ouvrez la ligne pour la lier.
+BankSyncWhyIgnored=Ignoré dans BankSync
+BankSyncWhyCancelled=Compensé avec une ligne d'un autre mois
+BankSyncWhyDeleted=Était comptabilisé, mais l'écriture bancaire a été supprimée dans Dolibarr
+BankSyncWhyReconciled=Rapproché manuellement avec l'extrait %s
+BankSyncMaybeDouble=Peut-être comptabilisé deux fois
+BankSyncOtherEntry=autre écriture
+BankSyncImportedOn=Importé le
+BankSyncSplitMonths=Scinder par mois
+BankSyncSplitMonthsLabel=Un extrait par mois (numéro = année et mois, p. ex. 202612)
+BankSyncSplitMonthsHelp=Un fichier couvrant une longue période devient un extrait par mois. Les nouvelles lignes d'un mois déjà importé sont ajoutées à l'extrait de ce mois.
+BankSyncSplitConfirm=Scinder cet extrait en %s extraits, un par mois ? Les écritures et correspondances sont conservées. Les écritures déjà rapprochées avec ce numéro reçoivent le numéro de leur mois.
+BankSyncSplitDone=Scindé en %s extraits, un par mois.
+BankSyncSplitRenumbered=%s écritures rapprochées ont reçu le numéro de leur mois.
+BankSyncSplitNothing=Cet extrait ne peut pas être scindé par mois.
+BankSyncSpansMonths=Cet extrait couvre %s mois (%s à %s). Scindez-le par mois pour une meilleure vue d'ensemble.
+BankSyncSpansMonthsShort=Couvre plus d'un mois : ouvrez-le pour le scinder
+
+# 2.10.0 Suggested internal transfers
+BankSyncInternalTransferTo=Virement interne vers %s
+BankSyncInternalTransferFrom=Virement interne depuis %s
+BankSyncOtherAccount=Autre compte
+BankSyncMassBookTransfers=Comptabiliser les virements internes suggérés
+BankSyncTransferWhyIban=Virement interne : IBAN d'un compte propre
+BankSyncTransferWhyLearned=Virement interne : même contrepartie qu'un virement déjà comptabilisé
+BankSyncTransferWhyMirror=Virement interne : montant opposé sur un autre compte propre
+BankSyncTransferWhyName=Virement interne : la contrepartie est votre propre société
+BankSyncTransferLinkedExisting=Le virement de %s avec %s était déjà comptabilisé depuis l'autre compte : lié, pas comptabilisé deux fois.
+
+# 2.10.2 Confirmation popup
+BankSyncTransferPopupTitle=Comptabiliser le virement interne
+BankSyncTransferPopupQuestion=Comptabiliser ce virement interne dans Dolibarr ?
+BankSyncTransferPopupHelp=Dolibarr reçoit une écriture sur les deux comptes. Si le virement a déjà été comptabilisé depuis l'extrait de l'autre compte, il est seulement lié.
+
+# 2.10.3 Booking conflicts and unlink
+BankSyncConflictThisLine=Cette ligne est déjà comptabilisée dans Dolibarr.
+BankSyncConflictOtherLine=L'écriture Dolibarr de cette proposition est déjà liée à une autre ligne : %s (extrait %s).
+BankSyncConflictOtherAccount=L'écriture Dolibarr de cette proposition est sur un autre compte bancaire : %s.
+BankSyncConflictDeleted=L'écriture Dolibarr de cette proposition n'existe plus. Relancez l'analyse.
+BankSyncConflictOpen=Ouvrir
+BankSyncUnlinkButton=Délier
+BankSyncUnlinkConfirm=Délier cette ligne de Dolibarr ? La ligne revient dans « À lier ». Le paiement ou virement dans Dolibarr n'est PAS supprimé ; son rapprochement avec cet extrait est annulé.
+BankSyncLineUnlinked=Ligne déliée : elle peut être liée à nouveau.
+BankSyncUnlinkNoRight=Cette écriture est rapprochée et vous n'avez pas le droit Dolibarr de rapprocher les écritures.
+BankSyncReleased=%s ligne(s) reviennent dans « À lier », car leur écriture a été supprimée dans Dolibarr.
+
+# 2.10.4 Lines that got lost
+BankSyncImportNotStored=%s ligne(s) n'ont PAS pu être enregistrées : %s
+BankSyncImportUnreadable=%s ligne(s) du fichier n'ont pas été importées, faute de date ou de montant :
+BankSyncStateOpen=Encore à lier
+BankSyncStateIgnored=Ignorée
+BankSyncStateBooked=Comptabilisée
+BankSyncStateAll=Toutes les lignes
+BankSyncRestore=Rétablir
+BankSyncImportReplaced=%s ligne(s) lues avec un montant erroné par une ancienne version ont été remplacées.
+
+# 2.11.0 Check file
+BankSyncCheckFile=Contrôler le fichier
+BankSyncCheckFileHelp=Montre pour chaque mouvement du fichier où il se trouve dans BankSync. Rien n'est importé.
+BankSyncCheckResult=%s mouvements dans le fichier : %s dans BankSync, %s manquants, %s lignes illisibles.
+BankSyncCheckUnreadable=Lignes sans date ou montant lisible :
+BankSyncCheckFilter=Chercher nom, texte, IBAN ou montant
+BankSyncCheckWhere=Où dans BankSync
+BankSyncCheckMissing=Manquant
+BankSyncCheckNoStatement=enregistré sans extrait
+BankSyncCheckOtherAccount=mais trouvé sur le compte %s :
+BankSyncImportRepaired=Textes de %s ligne(s) existante(s) réparés (accents, textes coupés).

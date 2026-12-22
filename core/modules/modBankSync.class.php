@@ -46,14 +46,14 @@ class modBankSync extends DolibarrModules
 		$this->editor_name = 'Zimcoding';
 		$this->editor_url = 'https://github.com/Zimcoding';
 
-		$this->version = '1.7.5';
+		$this->version = '2.11.2';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'banksync@banksync';
 
 		$this->module_parts = array(
 			'triggers' => 0,
-			'hooks' => array('bank', 'main', 'banktransactionlist'),
+			'hooks' => array('bank', 'main', 'banktransactionlist', 'emailcollectorcard', 'emailcollector', 'bankline', 'paymentcard'),
 			'models' => 0,
 			'css' => array('/banksync/css/banksync.css'),
 		);
@@ -69,8 +69,8 @@ class modBankSync extends DolibarrModules
 		$this->depends = array();
 		$this->requiredby = array();
 		$this->conflictwith = array();
-		$this->phpmin = array(5, 6);
-		$this->need_dolibarr_version = array(11, -3);
+		$this->phpmin = array(7, 1);
+		$this->need_dolibarr_version = array(20, 0);	// hasRight(), GETPOSTINT(); tested for 22, written for 23-25 too
 		$this->lintjs = false;
 		$this->isdbtransmanaged = 0;
 		$this->warning_activation = false;
@@ -127,10 +127,10 @@ class modBankSync extends DolibarrModules
 			'titre' => 'MenuBankSync',
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync',
-			'url' => '/custom/banksync/index.php',
+			'url' => '/banksync/index.php',
 			'langs' => 'banksync@banksync',
 			'position' => 100,
-			'perms' => '1',
+			'perms' => '$user->hasRight("banksync", "import", "read")',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
 			'fk_menu' => 'fk_mainmenu=bank',
@@ -141,10 +141,24 @@ class modBankSync extends DolibarrModules
 			'titre' => 'MenuBankSyncImports',
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync',
-			'url' => '/custom/banksync/index.php',
+			'url' => '/banksync/index.php',
 			'langs' => 'banksync@banksync',
 			'position' => 101,
-			'perms' => '1',
+			'perms' => '$user->hasRight("banksync", "import", "read")',
+			'enabled' => 'isModEnabled("banksync")',
+			'user' => 0,
+			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
+		);
+
+		$this->menu[$m++] = array(
+			'type' => 'left',
+			'titre' => 'BankSyncCompareTitle',
+			'mainmenu' => 'bank',
+			'leftmenu' => 'banksync_compare',
+			'url' => '/banksync/compare.php',
+			'langs' => 'banksync@banksync',
+			'position' => 102,
+			'perms' => '$user->hasRight("banksync", "import", "read")',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
@@ -155,10 +169,10 @@ class modBankSync extends DolibarrModules
 			'titre' => 'MenuBankSyncImport',
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync_import',
-			'url' => '/custom/banksync/import.php',
+			'url' => '/banksync/import.php',
 			'langs' => 'banksync@banksync',
-			'position' => 102,
-			'perms' => '1',
+			'position' => 103,
+			'perms' => '$user->hasRight("banksync", "import", "write")',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
@@ -169,10 +183,10 @@ class modBankSync extends DolibarrModules
 			'titre' => 'MenuBankSyncDashboard',
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync_dashboard',
-			'url' => '/custom/banksync/dashboard.php',
+			'url' => '/banksync/dashboard.php',
 			'langs' => 'banksync@banksync',
-			'position' => 103,
-			'perms' => '1',
+			'position' => 104,
+			'perms' => '$user->hasRight("banksync", "import", "read")',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
 			'fk_menu' => 'fk_mainmenu=bank,fk_leftmenu=banksync',
@@ -183,9 +197,9 @@ class modBankSync extends DolibarrModules
 			'titre' => 'MenuBankSyncSetup',
 			'mainmenu' => 'bank',
 			'leftmenu' => 'banksync_setup',
-			'url' => '/custom/banksync/admin/setup.php',
+			'url' => '/banksync/admin/setup.php',
 			'langs' => 'banksync@banksync',
-			'position' => 104,
+			'position' => 105,
 			'perms' => '$user->admin',
 			'enabled' => 'isModEnabled("banksync")',
 			'user' => 0,
@@ -210,52 +224,26 @@ class modBankSync extends DolibarrModules
 		$sql = array();
 		include_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
 
-		$sql[] = "CREATE TABLE IF NOT EXISTS ".MAIN_DB_PREFIX."banksync_import (
-			rowid integer AUTO_INCREMENT PRIMARY KEY,
-			ref varchar(30) NOT NULL,
-			entity integer DEFAULT 1 NOT NULL,
-			fk_bank_account integer,
-			filename varchar(255),
-			nb_lines integer DEFAULT 0,
-			nb_verified integer DEFAULT 0,
-			nb_suggested integer DEFAULT 0,
-			nb_discrepancy integer DEFAULT 0,
-			nb_transfer integer DEFAULT 0,
-			nb_ignored integer DEFAULT 0,
-			status varchar(16) DEFAULT 'draft',
-			mapping text,
-			date_import datetime,
-			fk_user_creat integer,
-			datec datetime,
-			tms timestamp
-		)ENGINE=innodb;";
+		// Tables and keys from sql/ (errors "already exists" are ignored on upgrade)
+		$result = $this->_load_tables('/banksync/sql/');
+		if ($result < 0) {
+			return -1;
+		}
 
-		$sql[] = "CREATE TABLE IF NOT EXISTS ".MAIN_DB_PREFIX."banksync_line (
-			rowid integer AUTO_INCREMENT PRIMARY KEY,
-			entity integer DEFAULT 1 NOT NULL,
-			fk_import integer NOT NULL,
-			fk_bank_account integer,
-			line_hash varchar(64) NOT NULL,
-			date_op date,
-			value_date date,
-			amount double(24,8) DEFAULT 0,
-			currency varchar(3),
-			description text,
-			reference varchar(255),
-			movement_type varchar(64),
-			counterparty_name varchar(255),
-			counterparty_account varchar(64),
-			raw_line text,
-			status varchar(16) DEFAULT 'pending',
-			match_type varchar(16),
-			match_id integer,
-			match_label varchar(255),
-			match_score real DEFAULT 0,
-			transfer_pair integer,
-			datec datetime,
-			tms timestamp
-		)ENGINE=innodb;";
+		// Upgrade of installs before 1.8.0 (ignoreerror: the column may already exist)
+		$sql[] = array('sql' => "ALTER TABLE ".MAIN_DB_PREFIX."banksync_import ADD COLUMN statement_ref varchar(50)", 'ignoreerror' => 1);
+		$sql[] = array('sql' => "ALTER TABLE ".MAIN_DB_PREFIX."banksync_line ADD COLUMN fk_bank integer DEFAULT 0", 'ignoreerror' => 1);
+		$sql[] = array('sql' => "ALTER TABLE ".MAIN_DB_PREFIX."banksync_line ADD COLUMN fk_account_transfer integer", 'ignoreerror' => 1);
+		$sql[] = array('sql' => "ALTER TABLE ".MAIN_DB_PREFIX."banksync_line ADD COLUMN balance double(24,8)", 'ignoreerror' => 1);
+		$sql[] = array('sql' => "ALTER TABLE ".MAIN_DB_PREFIX."banksync_line ADD INDEX idx_banksync_line_fk_bank (fk_bank)", 'ignoreerror' => 1);
+		$sql[] = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET fk_bank = 0 WHERE fk_bank IS NULL";
+		// Supplier invoices got their own match type (the ids of customer and supplier invoices overlap)
+		$sql[] = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET match_type = 'invoice_supplier' WHERE match_type = 'invoice' AND match_label LIKE 'supplier\\_%'";
+		// Lines paid by an older version: block a second payment (the bank line was not stored then)
+		$sql[] = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET fk_bank = -1 WHERE fk_bank = 0 AND status = 'verified' AND match_type = 'invoice' AND match_label LIKE 'payment\\_%'";
 
+		// 2.0.0 saved the email collector operation as "banksync_coda", which the collector never runs (2.0.1)
+		$sql[] = array('sql' => "UPDATE ".MAIN_DB_PREFIX."emailcollector_emailcollectoraction SET type = 'hookBankSyncCoda' WHERE type = 'banksync_coda'", 'ignoreerror' => 1);	// table missing when the Email Collector module was never enabled
 		return $this->_init($sql, $options);
 	}
 

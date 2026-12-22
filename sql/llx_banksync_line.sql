@@ -28,6 +28,9 @@ create table llx_banksync_line
   match_label          varchar(255),
   match_score          real DEFAULT 0,
   transfer_pair        integer,
+  fk_bank              integer DEFAULT 0,          -- Dolibarr bank line booked or reconciled for this statement line
+  fk_account_transfer  integer,                    -- own bank account detected as counterparty (internal transfer)
+  balance              double(24,8),               -- running balance on the statement after this line (if the file has it)
   datec                datetime,
   tms                  timestamp
 )ENGINE=innodb;

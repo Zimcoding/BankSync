@@ -23,7 +23,7 @@ BankSyncFieldCounterpartyAccount=Rekening tegenpartij (IBAN)
 BankSyncFieldMovementType=Soort beweging
 BankSyncNotUsed=Niet gebruikt
 BankSyncAnalyze=Importeren en analyseren
-BankSyncImportHelp=Ondersteunde formaten: CSV en TSV. BankSync detecteert het scheidingsteken en koppelt bekende kolomnamen (Nederlands, Duits, Frans, Engels) automatisch; u kunt de toewijzing in de volgende stap aanpassen. Elke beweging krijgt een hash en kan daardoor nooit dubbel geïmporteerd worden.
+BankSyncImportHelp=Ondersteunde formaten: Belgische CODA (.cod, ook in een .zip) en CSV/TSV. Een CODA-bestand wordt meteen geïmporteerd: de bankrekening wordt gevonden via het IBAN, het saldo en de gestructureerde mededeling komen uit het bestand. Bij CSV detecteert BankSync het scheidingsteken en koppelt bekende kolomnamen (Nederlands, Duits, Frans, Engels) automatisch; u kunt de toewijzing in de volgende stap aanpassen. Elke beweging wordt maar één keer geïmporteerd.
 BankSyncImportDone=%s nieuwe beweging(en) geïmporteerd; %s dubbele overgeslagen.
 BankSyncDashboardTitle=Sync-dashboard
 BankSyncNbLines=Regels
@@ -56,8 +56,8 @@ BankSyncMatchConfirmed=Match bevestigd en verplaatst naar het tabblad Geverifiee
 BankSyncTransferVerified=Overschrijving geverifieerd: regel verplaatst naar het tabblad Geverifieerd.
 BankSyncPaymentCreated=Betaling %s aangemaakt voor factuur %s (bedrag %s) en gekoppeld aan bankrekening "%s".
 BankSyncInvoiceMarkedPaid=Factuur %s is gemarkeerd als betaald.
-BankSyncUpdatePaymentHelp=Maakt een Dolibarr-betaling aan voor de gematchte factuur, boekt deze op de gekozen bankrekening en zet de factuur op betaald wanneer deze volledig gedekt is.
-BankSyncConfirmOnlyHelp=Markeert deze regel alleen als geverifieerd. Er wordt geen betaling aangemaakt en de factuur wordt niet gewijzigd.
+BankSyncUpdatePaymentHelp=Maakt de Dolibarr-betaling van de gekoppelde factuur op de bankrekening van dit uittreksel en punt ze af met het uittrekselnummer. De factuur wordt betaald gezet als er niets meer open staat. Geweigerd als het geld de verkeerde kant op gaat of het bedrag hoger is dan wat open staat.
+BankSyncConfirmOnlyHelp=Bevestigt de koppeling. Gaat het om een bestaande bankbeweging of betaling, dan wordt die banklijn afgepunt met het uittrekselnummer. Er wordt geen betaling gemaakt.
 BankSyncDashboardHelp=Mogelijk = BankSync denkt dat deze regel bij een factuur/betaling hoort (controleer en bevestig). Betaling bijwerken = maakt de Dolibarr-betaling aan, boekt deze op de bankrekening en zet de factuur op betaald indien volledig gedekt. Match bevestigen = markeert de regel alleen als geverifieerd, zonder betaling. Negeren = sluit de regel uit (bijv. bankkosten). Overschrijvingen = geld tussen uw eigen rekeningen.
 BankSyncOrphanReason=Status
 BankSyncOrphanExplanation=Deze Dolibarr-betaling heeft geen tegenhanger op het geïmporteerde uittreksel.
@@ -69,7 +69,7 @@ BankSyncDateTolerance=Datumparentese (dagen)
 BankSyncDateToleranceHelp=Maximaal aantal dagen tussen een uittrekseldatum en een Dolibarr-datum voor een automatische match.
 BankSyncDefaultAccount=Standaardbankrekening
 BankSyncErrorNoFile=Geen bestand geüpload.
-BankSyncErrorBadExtension=Alleen .csv-, .tsv- en .txt-bestanden worden ondersteund.
+BankSyncErrorBadExtension=Alleen .cod-, .coda-, .zip-, .csv-, .tsv- en .txt-bestanden worden ondersteund.
 BankSyncErrorUploadFailed=Het geüploade bestand kon niet worden opgeslagen.
 BankSyncErrorMappingRequired=De kolommen Datum en Bedrag zijn verplicht.
 BankSyncErrorNoLines=Geen geldige regels gevonden. Controleer de kolomtoewijzing (datum en bedrag).
@@ -108,7 +108,7 @@ BankSyncLinkInvoice=Factuur koppelen
 BankSyncLinkInvoiceHelp=Koppelt een factuur aan deze overschrijving zodat beide zijden hier vergeleken kunnen worden. Er wordt geen betaling aangemaakt.
 BankSyncInvoiceLinked=Factuur %s gekoppeld aan de overschrijving ter vergelijking.
 BankSyncTransferLinkCleared=Documentkoppeling verwijderd van de overschrijving.
-BankSyncTransferVerifyHelp=Markeert deze overschrijving (en het paar) als gecontroleerd en verplaatst deze naar het tabblad Geverifieerd. Er wordt geen betaling aangemaakt.
+BankSyncTransferVerifyHelp=Markeert deze overschrijving als nagekeken. Is ze gekoppeld aan een bestaande bankbeweging, dan wordt die afgepunt. Gebruik "Overschrijving naar/van" om een overschrijving met een eigen rekening te boeken.
 BankSyncTabInvoices=Openstaande facturen
 BankSyncTransferList=Overschrijvingen om te controleren
 BankSyncDocLinked=Dolibarr document
@@ -136,3 +136,289 @@ BankSyncTo=Naar
 BankSyncVerifiedTransfers=Gecontroleerde overboekingen
 BankSyncVerifiedMark=Gecontroleerd door BankSync
 BankSyncCheckmarkCol=BankSync
+
+# 1.8.0
+BankSyncStatementRef=Uittrekselnummer
+BankSyncStatementRefHelp=Nummer van het bankuittreksel, gebruikt als uittrekselnummer bij het afpunten in Dolibarr (Bank > Afstemmen). Leeg gelaten wordt het het jaar en de maand van de laatste lijn, bv. 202612.
+BankSyncBooked=Geboekt
+BankSyncReconciled=Afgepunt
+BankSyncReconciledWith=Afgepunt met uittreksel %s.
+BankSyncReconcileVerified=Geverifieerde lijnen afpunten
+BankSyncReconcileVerifiedHelp=Zet de Dolibarr-banklijnen van alle geverifieerde lijnen op afgepunt met het uittrekselnummer. Lijnen die aan een bestaande bankbeweging gekoppeld zijn, worden eerst daaraan gekoppeld.
+BankSyncLinesReconciled=%s banklijnen afgepunt met uittreksel %s.
+BankSyncCreditNote=Creditnota
+BankSyncDocSupplierInvoice=Leveranciersfactuur
+BankSyncDocSupplierPayment=Leveranciersbetaling
+BankSyncTransferTo=Overschrijving
+BankSyncBookTransferTo=Overschrijving naar
+BankSyncBookTransferFrom=Overschrijving van
+BankSyncBookTransferHelp=Boekt deze lijn als overschrijving tussen deze bankrekening en de gekozen eigen rekening: een banklijn op elke rekening, aan elkaar gekoppeld, zoals Bank > Interne overschrijving.
+BankSyncBookTransferConfirm=Deze lijn boeken als interne overschrijving met de gekozen rekening?
+BankSyncTransferBooked=Overschrijving van %s met %s geboekt.
+BankSyncTransferLabel=Overschrijving van %s naar %s
+BankSyncErrorLineAlreadyBooked=Deze lijn is al geboekt in Dolibarr (of de bankbeweging wordt al door een andere lijn gebruikt).
+BankSyncErrorInvoiceNotOpen=De factuur staat niet open (niet gevalideerd of al betaald).
+BankSyncErrorWrongDirection=Het geld gaat de verkeerde kant op voor factuur %s: inkomend geld betaalt een klantfactuur of een creditnota van een leverancier, uitgaand geld betaalt een leveranciersfactuur of een creditnota aan een klant.
+BankSyncErrorMoreThanRemain=Het bedrag %s is meer dan wat nog open staat op factuur %s (%s). Boek het manueel als een deel bij een andere factuur hoort.
+BankSyncErrorNoPaymentRight=Je mag geen betalingen boeken voor dit soort factuur of geen banklijnen wijzigen.
+BankSyncErrorNoTransferRight=Je mag geen interne overschrijvingen boeken.
+BankSyncErrorNoReconcileRight=Je mag geen banklijnen afpunten.
+BankSyncErrorNoStatementRef=Vul eerst het uittrekselnummer in.
+BankSyncErrorBankLineNotFound=Dolibarr-banklijn niet gevonden.
+BankSyncErrorTransferAccount=Kies een andere open eigen bankrekening.
+BankSyncErrorTransferCurrency=Beide bankrekeningen moeten dezelfde munt hebben.
+BankSyncErrorTransferFailed=Het boeken van de overschrijving is mislukt
+
+# 1.9.0
+BankSyncFieldBalance=Saldo na de lijn (optioneel)
+BankSyncBalance=Saldo
+BankSyncCommunication=Mededeling
+BankSyncScore=Score
+BankSyncMassPay=Gekoppelde facturen betalen
+BankSyncMassConfirm=Koppelingen bevestigen
+BankSyncIgnoreHelp=Laat deze lijn buiten beschouwing (bv. bankkosten). Er wordt niets geboekt in Dolibarr.
+BankSyncBalanceOpening=Beginsaldo (uittreksel)
+BankSyncBalanceClosing=Eindsaldo (uittreksel) op %s
+BankSyncBalanceInDolibarr=Saldo in Dolibarr op %s
+BankSyncBalanceDifference=Verschil
+BankSyncBalanceDifferenceHelp=Saldo van het uittreksel min het Dolibarr-saldo van deze bankrekening op dezelfde dag. Het is 0 als elke beweging in Dolibarr geboekt is.
+BankSyncBalanceChecks=Saldocontroles
+BankSyncBalanceGaps=%s gaten in het uittreksel
+BankSyncBalanceGapsHelp=Lijnen waar het vorige saldo plus het bedrag niet het saldo van de lijn geeft: er ontbreken lijnen in deze import (of ze zijn eerder geïmporteerd) of er staan lijnen dubbel.
+BankSyncBalanceShifts=%s dagen met een nieuw verschil
+BankSyncBalanceShiftsHelp=Dagen waarop het verschil met Dolibarr verandert: die dag ontbreekt een beweging in Dolibarr of staat ze dubbel, heeft ze een ander bedrag of staat ze op een andere datum.
+BankSyncBalanceGap=Gat %s
+BankSyncBalanceGapHelp=Het saldo van de vorige lijn plus dit bedrag verschilt %s van het saldo op het uittreksel: er ontbreken of staan dubbel lijnen vóór deze.
+BankSyncBalanceShift=Dolibarr %s
+BankSyncBalanceShiftHelp=Dolibarr-saldo op het einde van deze dag: %s. Verschil met het uittreksel: %s, veranderd sinds de vorige dag: een beweging van deze dag ontbreekt of staat dubbel in Dolibarr, heeft een ander bedrag of staat op een andere datum.
+BankSyncBalanceDolibarr=Dolibarr %s
+BankSyncBalanceDolibarrHelp=Saldo van de bankrekening in Dolibarr op het einde van deze dag.
+BankSyncBalanceNone=Geen saldokolom in dit uittreksel: koppel de kolom "Saldo" bij het importeren om het lopende saldo te controleren.
+
+# 2.0.0 CODA
+BankSyncCodaOperation=BankSync: CODA-rekeninguittreksel importeren (bijlage)
+BankSyncCodaNotCoda=%s is geen CODA-bestand (en bevat er geen).
+BankSyncCodaNoAccount=Geen open bankrekening in Dolibarr met IBAN %s: vul het IBAN in op de bankrekeningkaart.
+BankSyncCodaClosingMismatch=Uittreksel %s: de bewegingen komen op %s maar de bank geeft een eindsaldo van %s. Controleer het uittreksel.
+BankSyncCodaAlreadyImported=Uittreksel %s was al geïmporteerd.
+BankSyncCodaImported=Uittreksel %s geïmporteerd: %s bewegingen, %s geverifieerd, %s voorgesteld, %s na te kijken.
+BankSyncCodaNoZip=De PHP-zip-extensie ontbreekt op de server: stuur de CODA-bestanden niet gezipt.
+BankSyncCodaSenders=Toegelaten afzenders van CODA-mails
+BankSyncCodaSendersHelp=Voor de e-mailverzamelaarbewerking "CODA-rekeninguittreksel importeren". E-mailadressen of domeinen beginnend met @ (uw bank, CodaBox, uw boekhouder), gescheiden door komma's. Mails van andere afzenders worden overgeslagen. Er wordt niets automatisch geboekt: u bevestigt nog altijd elke betaling op het dashboard.
+BankSyncCodaSenderRefused=CODA-mail overgeslagen: afzender %s staat niet bij de toegelaten afzenders (BankSync-instellingen).
+BankSyncCodaNoAttachment=Geen CODA-bestand gevonden in de bijlagen.
+
+# 2.1.0 Unmatched payments
+MenuBankSyncUnmatched=Niet-gekoppelde betalingen
+BankSyncUnmatched=Niet-gekoppelde betalingen (alle uittreksels)
+BankSyncUnmatchedHelp=Uittrekselregels van alle imports die nog niet geboekt of genegeerd zijn, nieuwste eerst. Zoek op naam, IBAN, mededeling of uittreksel, of op het exacte bedrag.
+BankSyncSearchText=Naam, IBAN, mededeling...
+BankSyncMoneyIn=Ontvangen
+BankSyncMoneyOut=Betaald
+BankSyncStatement=Uittreksel
+BankSyncSuggestion=Voorstel
+BankSyncNoUnmatched=Geen niet-gekoppelde betalingen.
+BankSyncPayInvoices=Facturen koppelen
+BankSyncPayInvoicesHelp=Vink een of meer openstaande documenten van dezelfde relatie aan. Creditnota's worden eerst volledig verrekend, daarna de facturen van oud naar nieuw; de laatste kan deels open blijven. Er wordt één betaling gemaakt op de bankrekening van het uittreksel en afgestemd.
+BankSyncFilterInvoices=Filter op relatie of referentie
+BankSyncPaySelected=Geselecteerde facturen betalen
+BankSyncSelectedTotal=Geselecteerd:
+BankSyncLeftOnPayment=nog toe te wijzen:
+BankSyncPaymentShort=meer dan de betaling, de oudste worden eerst betaald
+BankSyncCustomer=Klant
+BankSyncSupplier=Leverancier
+BankSyncMultiPaid=Betaling %s gemaakt voor %s (%s).
+BankSyncMultiSkipped=Niet nodig voor deze betaling: %s.
+BankSyncErrorMultiMixed=Kies alleen klantdocumenten of alleen leveranciersdocumenten.
+BankSyncErrorMultiThirdparty=Alle gekozen documenten moeten van dezelfde relatie zijn.
+BankSyncErrorMultiMoreThanRemain=De betaling (%s) is meer dan wat de gekozen documenten nog open hebben (%s). Kies meer documenten.
+BankSyncUnmatchedIgnored=%s betaling(en) genegeerd.
+BankSyncUnmatchedNoneSelected=Kies minstens één betaling.
+
+# 2.2.0 Remainder and tolerance
+BankSyncRemainder=Niet gedekt door de betaling:
+BankSyncRemainderOpen=Open laten
+BankSyncRemainderNote=Notitie
+BankSyncRemainderHelp=De laatst betaalde factuur blijft deels open, of wordt afgesloten met een van de redenen van Dolibarrs "Als betaald classificeren" (dezelfde codes, zichtbaar op de factuur).
+BankSyncClose_discount_vat=Afsluiten: korting toegestaan (escompte)
+BankSyncClose_badcustomer=Afsluiten: klant betaalt niet
+BankSyncClose_badsupplier=Afsluiten: leverancier wordt niet betaald
+BankSyncClose_bankcharge=Afsluiten: bankkosten
+BankSyncClose_withholdingtax=Afsluiten: bronheffing
+BankSyncClose_other=Afsluiten: andere (afrondingsverschil)
+BankSyncSmallDifference=klein verschil, factuur als betaald afgesloten:
+BankSyncMultiClosed=Afgesloten met een reden: %s.
+BankSyncMultiDifference=Verschil van %s aanvaard (binnen de tolerantie).
+BankSyncErrorCloseCode=Onbekende reden om de factuur af te sluiten.
+BankSyncPayTolerance=Tolerantie betalingsverschil
+BankSyncPayToleranceHelp=Een betaling die tot zoveel hoger is dan de facturen wordt aanvaard (btw anders afgerond) en de factuur wordt als betaald afgesloten. Lagere betalingen kunnen altijd geboekt worden: de rest blijft open of wordt met een reden afgesloten.
+
+# 2.3.0 Excess as available credit
+BankSyncToCredit=Rest als beschikbaar tegoed bewaren:
+BankSyncToCreditHelp=De laatst betaalde factuur krijgt de hele rest en wordt afgesloten; de rest wordt beschikbaar tegoed van deze relatie, zoals "Zet teveel ontvangen om in korting" op de factuur. Gebruik het later op een factuur via Kortingen.
+BankSyncMultiCredit=%s bewaard als beschikbaar tegoed.
+BankSyncErrorCreditStandardOnly=Beschikbaar tegoed kan alleen vanuit een gewone factuur.
+
+# 2.4.0 To link tab
+BankSyncTabUnmatched=Te koppelen
+BankSyncUnmatchedThis=Te koppelen betalingen (dit uittreksel)
+BankSyncUnmatchedAll=Te koppelen betalingen (alle uittreksels)
+BankSyncSearchAllStatements=Alle uittreksels doorzoeken
+BankSyncUnmatchedHelpThis=Regels van uittreksel %s die nog niet geboekt of genegeerd zijn.
+BankSyncUnmatchedHelpAll=Regels van alle uittreksels die nog niet geboekt of genegeerd zijn; de kolom Uittreksel toont waar elke regel vandaan komt.
+
+# 2.5.0 Progress and line details
+BankSyncProgressTitle=Voortgang
+BankSyncProgress=Geboekt %s van %s - te koppelen %s - genegeerd %s
+BankSyncStatementDone=Klaar
+BankSyncLineDetail=Details van de regel
+BankSyncLineFromFile=In het bankbestand
+BankSyncLineInDolibarr=In Dolibarr
+BankSyncRawLine=Originele regel
+BankSyncBankEntry=Bankboeking
+BankSyncCheckOk=OK
+BankSyncDaysApart=%s dag(en) verschil
+BankSyncAmountDiffers=bedrag verschilt
+BankSyncNotReconciledWithStatement=niet afgepunt met dit uittreksel
+BankSyncBookedOldVersion=Geboekt door een BankSync-versie van voor 1.8.0: de bankboeking is niet bekend.
+BankSyncNotBooked=Nog niet geboekt
+BankSyncLinePaidDocuments=Betaald met deze regel
+BankSyncPaidHere=Betaald met deze regel
+
+# 2.6.0 Link to existing bank entries
+BankSyncExistingEntries=Al in Dolibarr: bankboekingen met dit bedrag
+BankSyncExistingEntriesWarning=Er staan al %s bankboeking(en) met dit bedrag in Dolibarr die nog niet afgepunt zijn. Is deze betaling er een van, koppel ze dan hieronder: een factuur opnieuw betalen boekt ze dubbel.
+BankSyncBehindEntry=Betaling / relatie
+BankSyncLinkEntry=Koppelen
+BankSyncLinkEntryHelp=Koppelt deze uittrekselregel aan deze bestaande bankboeking en punt ze af. Er wordt geen nieuwe betaling gemaakt.
+BankSyncEntryLinked=Gekoppeld aan de bestaande bankboeking.
+BankSyncErrorBankEntryNotAllowed=Deze bankboeking kan niet gekoppeld worden: andere rekening, al afgepunt of gebruikt, of bedrag/datum te ver af.
+
+# 2.6.1 Find an existing payment
+BankSyncFindPayment=Bestaande betaling zoeken
+BankSyncFindPaymentPlaceholder=Betalingsref, factuurref, klant/leverancier of bedrag
+BankSyncFindPaymentNone=Geen betaling gevonden.
+BankSyncReasonNoBankEntry=betaling heeft geen bankboeking
+BankSyncReasonOtherAccount=geboekt op rekening %s
+BankSyncReasonUsed=al gekoppeld aan een regel van uittreksel %s
+BankSyncReasonReconciled=al afgepunt (uittreksel %s)
+BankSyncReasonAmount=bedrag %s in plaats van %s
+
+# 2.7.0 Link from the bank entry
+BankSyncPickLine=Koppelen aan bankuittreksel-regel
+BankSyncPickAllDates=Alle datums tonen (niet enkel 60 dagen ervoor/erna)
+BankSyncPickNone=Geen niet-gekoppelde uittrekselregel met dit bedrag op deze rekening. Importeer eerst het uittreksel, of vink "alle datums" aan.
+BankSyncLinkedToStatement=Gekoppeld aan een regel van uittreksel %s
+BankSyncNotLinked=Niet gekoppeld aan een uittrekselregel
+
+# 2.8.0 Cancel out
+BankSyncMassCancelOut=Tegen elkaar wegstrepen
+BankSyncCancelOut=Wegstrepen
+BankSyncCancelOutHelp=Beide regels verdwijnen uit de lijsten; er wordt niets geboekt in Dolibarr (geld in en terug uit). Ongedaan te maken op de details van de regel.
+BankSyncCancelCandidates=Tegengesteld bedrag op deze rekening (terugbetaling, teruggestorte betaling)
+BankSyncCancelNeedTwo=Selecteer minstens twee regels die samen nul zijn.
+BankSyncCancelNotOpen=Enkel regels die niet geboekt of genegeerd zijn kunnen weggestreept worden.
+BankSyncCancelOtherAccount=De regels staan op verschillende bankrekeningen.
+BankSyncCancelNotZero=De geselecteerde regels zijn samen niet nul (totaal %s).
+BankSyncCancelDone=%s regels tegen elkaar weggestreept.
+BankSyncCancelUndone=Wegstrepen ongedaan gemaakt: de regels staan terug bij Te koppelen.
+BankSyncCancelled=Weggestreept (niets geboekt)
+BankSyncCancelledAgainst=Weggestreept tegen
+BankSyncCancelUndo=Wegstrepen ongedaan maken
+
+# 2.9.0 Statements per month, comparison bank - Dolibarr
+BankSyncCompareTitle=Vergelijking bank en Dolibarr
+BankSyncCompareNone=Er zijn nog geen uittreksels ingelezen voor een bankrekening.
+BankSyncAllMonths=Alle maanden
+BankSyncOnlyDifferent=Enkel maanden met verschillen
+BankSyncCompareAllOk=Bank en Dolibarr kloppen van %s tot %s: elke beweging staat in beide.
+BankSyncCompareFirstBad=Het eerste verschil zit in %s. %s van de %s maanden hebben verschillen. Begin met de oudste maand.
+BankSyncCompareStart=Voor de eerste uittrekselregel (%s) verschilde het saldo al %s (bank min Dolibarr): controleer het beginsaldo van de bankrekening in Dolibarr, of lees oudere uittreksels in.
+BankSyncMovesBank=Bewegingen bank
+BankSyncMovesDolibarr=Bewegingen Dolibarr
+BankSyncMonthDiffHelp=Enkel de bewegingen van deze maand: bank min Dolibarr (valutadatum).
+BankSyncCause=Oorzaak
+BankSyncEndBank=Eindsaldo bank
+BankSyncEndDolibarr=Eindsaldo Dolibarr
+BankSyncEndDiff=Verschil in saldo
+BankSyncEndDiffHelp=Loopt door van maand tot maand: een oud verschil blijft hier staan tot het opgelost is.
+BankSyncNoStatement=geen uittrekselregels
+BankSyncNbOnlyBank=%s enkel bij de bank
+BankSyncNbOnlyDolibarr=%s enkel in Dolibarr
+BankSyncNbOther=%s met ander bedrag of andere maand
+BankSyncNbUnlinked=%s in beide gevonden, nog niet gekoppeld
+BankSyncNbStatements=%s uittreksels
+BankSyncMissingLines=Uittrekselregels ontbreken of staan dubbel: %s
+BankSyncMissingLinesHelp=Het saldo van de bank volgt niet uit de ingelezen regels: lees het uittreksel van deze periode opnieuw in om de ontbrekende regels toe te voegen.
+BankSyncOnlyBank=Enkel bij de bank (niet geboekt in Dolibarr)
+BankSyncOnlyDolibarr=Enkel in Dolibarr (niet op het uittreksel)
+BankSyncOther=Ander bedrag of andere maand
+BankSyncOtherHelp=De beweging staat in beide, maar met een ander bedrag of een datum in een andere maand. Zo een met een andere maand staat in beide maanden en heft zichzelf op.
+BankSyncNotLinkedYet=In beide, nog niet gekoppeld
+BankSyncNotLinkedYetHelp=Voorgestelde match, of hetzelfde bedrag binnen de datumtolerantie. Geeft geen verschil; open de regel om te koppelen.
+BankSyncWhyIgnored=Genegeerd in BankSync
+BankSyncWhyCancelled=Weggestreept tegen een regel in een andere maand
+BankSyncWhyDeleted=Was geboekt, maar de bankboeking is verwijderd in Dolibarr
+BankSyncWhyReconciled=Met de hand afgepunt met uittreksel %s
+BankSyncMaybeDouble=Mogelijk dubbel geboekt
+BankSyncOtherEntry=andere boeking
+BankSyncImportedOn=Ingelezen op
+BankSyncSplitMonths=Opsplitsen per maand
+BankSyncSplitMonthsLabel=Een rekeningafschrift per maand (nummer = jaar en maand, bv. 202612)
+BankSyncSplitMonthsHelp=Een bestand over een langere periode wordt een rekeningafschrift per maand. Nieuwe regels van een maand die al ingelezen is, komen bij het afschrift van die maand.
+BankSyncSplitConfirm=Dit afschrift opsplitsen in %s afschriften, een per maand? Boekingen en matches blijven behouden. Boekingen die al met dit nummer afgepunt zijn, krijgen het nummer van hun maand.
+BankSyncSplitDone=Opgesplitst in %s rekeningafschriften, een per maand.
+BankSyncSplitRenumbered=%s afgepunte bankboekingen kregen het nummer van hun maand.
+BankSyncSplitNothing=Dit afschrift kan niet per maand opgesplitst worden.
+BankSyncSpansMonths=Dit afschrift loopt over %s maanden (%s tot %s). Splits het op per maand voor een beter overzicht.
+BankSyncSpansMonthsShort=Loopt over meer dan een maand: open het om op te splitsen
+
+# 2.10.0 Suggested internal transfers
+BankSyncInternalTransferTo=Interne overboeking naar %s
+BankSyncInternalTransferFrom=Interne overboeking van %s
+BankSyncOtherAccount=Andere rekening
+BankSyncMassBookTransfers=Voorgestelde interne overboekingen boeken
+BankSyncTransferWhyIban=Interne overboeking: IBAN van een eigen rekening
+BankSyncTransferWhyLearned=Interne overboeking: zelfde tegenpartij als een eerder geboekte overboeking
+BankSyncTransferWhyMirror=Interne overboeking: tegengesteld bedrag op een andere eigen rekening
+BankSyncTransferWhyName=Interne overboeking: de tegenpartij is je eigen bedrijf
+BankSyncTransferLinkedExisting=Overboeking van %s met %s was al geboekt vanaf de andere rekening: gekoppeld, niet dubbel geboekt.
+
+# 2.10.2 Confirmation popup
+BankSyncTransferPopupTitle=Interne overboeking boeken
+BankSyncTransferPopupQuestion=Deze interne overboeking boeken in Dolibarr?
+BankSyncTransferPopupHelp=Dolibarr krijgt een boeking op beide rekeningen. Is de overboeking al geboekt vanaf het afschrift van de andere rekening, dan wordt ze enkel gekoppeld.
+
+# 2.10.3 Booking conflicts and unlink
+BankSyncConflictThisLine=Deze regel is al geboekt in Dolibarr.
+BankSyncConflictOtherLine=De Dolibarr-boeking van dit voorstel is al gekoppeld aan een andere regel: %s (uittreksel %s).
+BankSyncConflictOtherAccount=De Dolibarr-boeking van dit voorstel staat op een andere bankrekening: %s.
+BankSyncConflictDeleted=De Dolibarr-boeking van dit voorstel bestaat niet meer. Klik op Opnieuw analyseren.
+BankSyncConflictOpen=Openen
+BankSyncUnlinkButton=Ontkoppelen
+BankSyncUnlinkConfirm=Deze regel loskoppelen van Dolibarr? De regel komt terug bij "Te koppelen". De betaling of overboeking in Dolibarr wordt NIET verwijderd; de afpunting met dit uittreksel wordt ongedaan gemaakt.
+BankSyncLineUnlinked=Regel ontkoppeld: je kunt ze opnieuw koppelen.
+BankSyncUnlinkNoRight=Deze boeking is afgepunt en je hebt in Dolibarr geen recht om bankboekingen af te punten.
+BankSyncReleased=%s regel(s) staan terug bij "Te koppelen", omdat hun boeking in Dolibarr verwijderd is.
+
+# 2.10.4 Lines that got lost
+BankSyncImportNotStored=%s regel(s) konden NIET opgeslagen worden: %s
+BankSyncImportUnreadable=%s rij(en) uit het bestand zijn niet geïmporteerd, omdat er geen datum of bedrag gevonden is:
+BankSyncStateOpen=Nog te koppelen
+BankSyncStateIgnored=Genegeerd
+BankSyncStateBooked=Geboekt
+BankSyncStateAll=Alle regels
+BankSyncRestore=Terugzetten
+BankSyncImportReplaced=%s regel(s) die een oudere versie met een verkeerd bedrag had ingelezen, zijn vervangen.
+
+# 2.11.0 Check file
+BankSyncCheckFile=Bestand controleren
+BankSyncCheckFileHelp=Toont voor elke verrichting in het bestand waar ze in BankSync staat. Er wordt niets geïmporteerd.
+BankSyncCheckResult=%s verrichtingen in het bestand: %s in BankSync, %s ontbreken, %s rijen niet leesbaar.
+BankSyncCheckUnreadable=Rijen zonder leesbare datum of bedrag:
+BankSyncCheckFilter=Zoek op naam, mededeling, IBAN of bedrag
+BankSyncCheckWhere=Waar in BankSync
+BankSyncCheckMissing=Ontbreekt
+BankSyncCheckNoStatement=opgeslagen zonder uittreksel
+BankSyncCheckOtherAccount=maar wel gevonden op rekening %s:
+BankSyncImportRepaired=Teksten van %s bestaande regel(s) hersteld (accenten, afgekapte teksten).

@@ -40,7 +40,10 @@ class BankSyncParser
 	/** @var int */
 	public $entity = 1;
 
-	const MAP_FIELDS = array('date', 'value_date', 'amount', 'description', 'reference', 'counterparty_name', 'counterparty_account', 'movement_type');
+	/** @var string[] Rows of the last parsed file without a readable date or amount */
+	public $unreadable = array();
+
+	const MAP_FIELDS = array('date', 'value_date', 'amount', 'description', 'reference', 'counterparty_name', 'counterparty_account', 'movement_type', 'balance');
 
 	/**
 	 * Header keywords used for automatic field detection (English, Dutch, German, French).
@@ -56,6 +59,8 @@ class BankSyncParser
 		'counterparty_name' => array('tegenpartij naam', 'naam tegenpartij', 'empfaenger', 'empfänger', 'beguenstigter', 'naam', 'beneficiary', 'name', 'contrepartie', 'partenaire'),
 		'counterparty_account' => array('tegenpartij rekeningnummer', 'rekeningnummer tegenpartij', 'iban', 'kontonummer', 'accountnumber', 'compte'),
 		'movement_type' => array('soort beweging', 'soort', 'buchungstext', 'transactiontype', 'type'),
+		// Running balance of the account after the line (optional, used for the balance checks)
+		'balance' => array('saldo', 'nieuw saldo', 'saldo na verrichting', 'saldo na beweging', 'balance', 'running balance', 'solde', 'nouveau solde', 'kontostand', 'saldo nach buchung'),
 	);
 
 	/**
@@ -91,6 +96,21 @@ class BankSyncParser
 		}
 
 		$candidates = array("\t", ';', ',', '|');
+		$bestScore = 2;
+		$found = '';
+		foreach ($candidates as $sep) {
+			foreach (array_slice($lines, 0, 100) as $line) {
+				$cols = str_getcsv($line, $sep, '"', "\0");
+				$score = count($cols) > 2 ? $this->scoreHeaderRow($this->normalizeHeaders($cols)) : 0;
+				if ($score > $bestScore) {
+					$bestScore = $score;
+					$found = $sep;
+				}
+			}
+		}
+		if ($found !== '') {
+			return $found;
+		}
 		$best = "\t";
 		$bestCount = 0;
 		foreach ($candidates as $sep) {
@@ -116,6 +136,7 @@ class BankSyncParser
 	 */
 	public function analyze($content)
 	{
+		$content = $this->toUtf8($content);
 		$this->delimiter = $this->detectDelimiter($content);
 		$lines = preg_split("/\r\n|\n|\r/", $content);
 
@@ -219,7 +240,7 @@ class BankSyncParser
 			$found = -1;
 			foreach ($keywords as $keyword) {
 				foreach ($this->headers as $idx => $header) {
-					if ($header === $keyword) {
+					if ($header === $keyword && !($field == 'balance' && in_array($idx, $mapping, true))) {
 						$found = $idx;
 						break 2;
 					}
@@ -228,6 +249,10 @@ class BankSyncParser
 			if ($found < 0) {
 				foreach ($keywords as $keyword) {
 					foreach ($this->headers as $idx => $header) {
+						// The balance never takes a column already used, nor an amount column ("saldo beweging" = amount)
+						if ($field == 'balance' && (in_array($idx, $mapping, true) || $this->isAmountHeader($header))) {
+							continue;
+						}
 						if ($header !== '' && strpos($header, $keyword) !== false) {
 							$found = $idx;
 							break 2;
@@ -245,6 +270,22 @@ class BankSyncParser
 		}
 
 		return $mapping;
+	}
+
+	/**
+	 * Does a header name an amount column (used to keep it out of the balance)?
+	 *
+	 * @param  string $header Normalized header
+	 * @return bool
+	 */
+	protected function isAmountHeader($header)
+	{
+		foreach ($this->autoKeywords['amount'] as $keyword) {
+			if ($header === $keyword || (strlen($keyword) > 6 && strpos($header, $keyword) !== false)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -349,13 +390,17 @@ class BankSyncParser
 	/**
 	 * Check whether a hash was already imported (any import, any entity).
 	 *
-	 * @param  string $hash Line hash
+	 * @param  string $hash      Line hash
+	 * @param  int    $accountId Only on this bank account, 0 = any
 	 * @return bool
 	 */
-	public function hashExists($hash)
+	public function hashExists($hash, $accountId = 0)
 	{
 		$sql = "SELECT rowid FROM ".MAIN_DB_PREFIX."banksync_line";
 		$sql .= " WHERE entity = ".((int) $this->entity)." AND line_hash = '".$this->db->escape($hash)."'";
+		if ($accountId > 0) {
+			$sql .= " AND fk_import IN (SELECT i.rowid FROM ".MAIN_DB_PREFIX."banksync_import as i WHERE i.fk_bank_account = ".((int) $accountId).")";
+		}
 
 		$resql = $this->db->query($sql);
 		if ($resql) {
@@ -378,81 +423,355 @@ class BankSyncParser
 	{
 		// Always locate the delimiter and the real header row first
 		// (preamble lines with bank account info are skipped automatically).
+		$original = preg_split("/\r\n|\n|\r/", $content);
+		$content = $this->toUtf8($content);
 		$this->analyze($content);
 		if (is_array($mapping) && !empty($mapping)) {
 			$this->mapping = $mapping;
 		}
+		$mapping = $this->mapping;
 
 		$lines = preg_split("/\r\n|\n|\r/", $content);
-		$result = array();
+		if (count($original) != count($lines)) {
+			$original = $lines;
+		}
+		$nbLines = count($lines);
+		$this->unreadable = array();
 
-		foreach ($lines as $i => $rawline) {
-			if (trim($rawline) === '') {
+		// Usual number of columns, and the rows on which a movement starts (a real date in the date column)
+		$starts = array();
+		$counts = array();
+		for ($i = $this->headerLineIndex + 1; $i < $nbLines; $i++) {
+			$cols = $this->splitRow($lines[$i]);
+			if ($this->startsMovement($cols, $mapping)) {
+				$starts[$i] = true;
+				$counts[count($cols)] = isset($counts[count($cols)]) ? $counts[count($cols)] + 1 : 1;
+			}
+		}
+		$expected = count($this->headers);
+		if (count($starts) >= 3 && empty($counts[$expected])) {
+			arsort($counts);
+			$expected = (int) key($counts);
+		}
+
+		$result = array();
+		$seen = array();
+		for ($i = $this->headerLineIndex + 1; $i < $nbLines; $i++) {
+			if (trim($lines[$i]) === '') {
 				continue;
 			}
-			if ($i <= $this->headerLineIndex) {
-				continue;	// Skip preamble lines and the header row itself
+
+			// The rows up to the next movement can be the rest of a text with line breaks
+			$last = $i;
+			while (isset($starts[$i]) && $last + 1 < $nbLines && !isset($starts[$last + 1]) && $last - $i < 200) {
+				$last++;
 			}
-
-			$cols = str_getcsv($rawline, $this->delimiter);
-
-			$line = array(
-				'date_op' => null,
-				'value_date' => null,
-				'amount' => null,
-				'description' => '',
-				'reference' => '',
-				'movement_type' => '',
-				'counterparty_name' => '',
-				'counterparty_account' => '',
-				'raw_line' => mb_substr($rawline, 0, 2000),
-			);
-
-			foreach ($mapping as $field => $idx) {
-				if (!isset($cols[$idx])) {
-					continue;
-				}
-				$value = trim((string) $cols[$idx]);
-				switch ($field) {
-					case 'date':
-						$line['date_op'] = $this->parseDate($value);
-						break;
-					case 'value_date':
-						$line['value_date'] = $this->parseDate($value);
-						if (empty($line['date_op'])) {
-							$line['date_op'] = $line['value_date'];
+			$row = $lines[$i];
+			$used = $i;
+			$cols = null;
+			if ($last > $i && substr_count($row, '"') % 2 == 1) {
+				// Open quote: first try up to the row that closes it
+				$joined = $row;
+				for ($j = $i + 1; $j <= $last; $j++) {
+					$joined .= ' '.$lines[$j];
+					if (substr_count($joined, '"') % 2 == 0) {
+						$try = $this->splitRow($joined);
+						if (count($try) == $expected && $this->isReadable($try, $mapping)) {
+							$cols = $try;
+							$row = $joined;
+							$used = $j;
 						}
 						break;
-					case 'amount':
-						$line['amount'] = $this->parseAmount($value);
-						break;
-					case 'description':
-						$line['description'] = $value;
-						break;
-					case 'reference':
-						$line['reference'] = $value;
-						break;
-					case 'movement_type':
-						$line['movement_type'] = $value;
-						break;
-					case 'counterparty_name':
-						$line['counterparty_name'] = $value;
-						break;
-					case 'counterparty_account':
-						$line['counterparty_account'] = $value;
-						break;
+					}
+				}
+			}
+			if ($cols === null) {
+				$cols = $this->readRow($row, $mapping, $expected);
+			}
+			for ($j = $i + 1, $joined = $row; $cols === null && $j <= $last; $j++) {
+				$joined .= ' '.$lines[$j];
+				$cols = $this->readRow($joined, $mapping, $expected);
+				if ($cols !== null) {
+					$row = $joined;
+					$used = $j;
+				}
+			}
+			if ($cols === null) {
+				// Unusual notation of the amount: accept it when it holds a number and is not a text
+				$try = $this->splitRow($row);
+				$amount = isset($try[$mapping['amount']]) ? $try[$mapping['amount']] : '';
+				if (isset($starts[$i]) && preg_match('/\d/', $amount) && !preg_match('/\pL{4}/u', $amount)) {
+					$cols = $try;
+				} else {
+					$this->unreadable[] = $row;
+					continue;
 				}
 			}
 
-			if (empty($line['date_op']) || $line['amount'] === null) {
-				continue;
+			$line = $this->buildLine($cols, $mapping, $row);
+
+			// Duplicate check. Versions before 2.10.5 read only the first row, as it was in the file: keep their hash when they
+			// read the same movement, so that it is not imported twice. When they read a wrong amount, that line is replaced.
+			$line['line_hash'] = $this->hashLine($line);
+			$line['other_hashes'] = array();
+			$line['wrong_hash'] = '';
+			$old = $this->buildLine(str_getcsv($original[$i], $this->delimiter), $mapping, $original[$i]);
+			if (!empty($old['date_op']) && $old['amount'] !== null) {
+				if ($old['date_op'] === $line['date_op'] && abs($old['amount'] - $line['amount']) < 0.005) {
+					$line['line_hash'] = $this->hashLine($old);
+					if (preg_match('/[\x80-\xff]/', $lines[$i])) {
+						// Same movement from a file in another character set, or from a file with "?" for accents
+						foreach (array($lines[$i], mb_convert_encoding($lines[$i], 'Windows-1252', 'UTF-8'), preg_replace('/[^\x00-\x7F]/u', '?', $lines[$i])) as $variant) {
+							$line['other_hashes'][] = $this->hashLine($this->buildLine(str_getcsv($variant, $this->delimiter), $mapping, ''));
+						}
+					}
+				} else {
+					$line['wrong_hash'] = $this->hashLine($old);
+				}
+			} elseif ($used > $i) {
+				// 2.10.4: amount of the joined rows, texts of the first row
+				$old['date_op'] = $line['date_op'];
+				$old['amount'] = $line['amount'];
+				$line['other_hashes'][] = $this->hashLine($old);
 			}
 
-			$line['line_hash'] = $this->hashLine($line);
+			// Identical movements on one day exist (two equal transfers): number them instead of dropping the second one.
+			// Only a repeated row with the same running balance really is the same movement.
+			$hash = $line['line_hash'];
+			if ($line['balance'] !== null && $line['amount'] != 0 && isset($seen[$hash]['raw'][$row])) {
+				$i = $used;
+				continue;
+			}
+			$seen[$hash]['raw'][$row] = true;
+			$nb = isset($seen[$hash]['nb']) ? $seen[$hash]['nb'] + 1 : 1;
+			$seen[$hash]['nb'] = $nb;
+			if ($nb > 1) {
+				$line['line_hash'] = hash('sha256', $hash.'|#'.$nb);
+				foreach ($line['other_hashes'] as $k => $other) {
+					$line['other_hashes'][$k] = hash('sha256', $other.'|#'.$nb);
+				}
+			}
 			$result[] = $line;
+			$i = $used;
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Text of a bank file in UTF-8. Many banks export in the Windows character set: the database refuses such a line
+	 * as soon as it holds an accent or a euro sign. Done per row, line breaks stay where they are.
+	 *
+	 * @param  string $content Raw file content
+	 * @return string
+	 */
+	public function toUtf8($content)
+	{
+		if (strncmp($content, "\xFF\xFE", 2) === 0) {
+			$content = mb_convert_encoding(substr($content, 2), 'UTF-8', 'UTF-16LE');
+		} elseif (strncmp($content, "\xFE\xFF", 2) === 0) {
+			$content = mb_convert_encoding(substr($content, 2), 'UTF-8', 'UTF-16BE');
+		} elseif (strncmp($content, "\xEF\xBB\xBF", 3) === 0) {
+			$content = substr($content, 3);
+		}
+		if (mb_check_encoding($content, 'UTF-8')) {
+			return $content;
+		}
+		$rows = explode("\n", $content);
+		foreach ($rows as $k => $row) {
+			if (!mb_check_encoding($row, 'UTF-8')) {
+				$rows[$k] = mb_convert_encoding($row, 'UTF-8', 'Windows-1252');
+			}
+		}
+		return implode("\n", $rows);
+	}
+
+	/**
+	 * Split a row in columns. No escape character: a backslash in a text is just a backslash.
+	 *
+	 * @param  string $row Row
+	 * @return array
+	 */
+	protected function splitRow($row)
+	{
+		return str_getcsv($row, $this->delimiter, '"', "\0");
+	}
+
+	/**
+	 * Does a movement start on this row: a real date in the date (or value date) column.
+	 *
+	 * @param  array $cols    Columns
+	 * @param  array $mapping Field => column index
+	 * @return bool
+	 */
+	protected function startsMovement($cols, $mapping)
+	{
+		foreach (array('date', 'value_date') as $field) {
+			if (isset($mapping[$field]) && isset($cols[$mapping[$field]])) {
+				$value = trim((string) $cols[$mapping[$field]]);
+				if (strlen($value) <= 30 && preg_match('/^(\d{1,4}[\/.\- ](\d{1,2}|\pL{3,10}\.?)[\/.\- ]\d{2,4}|\d{8})/u', $value) && $this->parseDate($value) !== null) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Do these columns hold a movement: a date, a pure number as amount and, when mapped and filled, as balance.
+	 *
+	 * @param  array $cols    Columns
+	 * @param  array $mapping Field => column index
+	 * @return bool
+	 */
+	protected function isReadable($cols, $mapping)
+	{
+		$number = '/^(EUR|€)?\s*[+\-(]?\s*(EUR|€)?\s*\d[\d.,\'\s\x{A0}\x{202F}]*[)+\-]?\s*(EUR|€)?$/iu';
+		if (!$this->startsMovement($cols, $mapping) || !isset($cols[$mapping['amount']]) || !preg_match($number, trim((string) $cols[$mapping['amount']]))) {
+			return false;
+		}
+		$balance = (isset($mapping['balance']) && isset($cols[$mapping['balance']])) ? trim((string) $cols[$mapping['balance']]) : '';
+		return ($balance === '' || preg_match($number, $balance));
+	}
+
+	/**
+	 * Columns of a movement, also when the text holds the column separator or a loose quote. Null when it cannot be read.
+	 *
+	 * @param  string $row      Row (or several rows joined)
+	 * @param  array  $mapping  Field => column index
+	 * @param  int    $expected Usual number of columns
+	 * @return array|null
+	 */
+	protected function readRow($row, $mapping, $expected)
+	{
+		$plain = array_map(function ($c) {
+			$c = trim($c);
+			return (strlen($c) > 1 && $c[0] === '"' && substr($c, -1) === '"') ? str_replace('""', '"', substr($c, 1, -1)) : $c;
+		}, explode($this->delimiter, $row));
+
+		foreach (array($this->splitRow($row), $plain) as $cols) {
+			$extra = count($cols) - $expected;
+			if ($extra > 0 && isset($mapping['description']) && $mapping['description'] < $expected) {
+				// Too many columns: the separator is in the text, put the text together again
+				$pos = $mapping['description'];
+				$glued = $cols;
+				array_splice($glued, $pos, $extra + 1, array(implode(' ', array_slice($cols, $pos, $extra + 1))));
+				if ($this->isReadable($glued, $mapping)) {
+					return $glued;
+				}
+			}
+			if ($this->isReadable($cols, $mapping)) {
+				return $cols;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Normalized line of a row.
+	 *
+	 * @param  array  $cols    Columns
+	 * @param  array  $mapping Field => column index
+	 * @param  string $row     Text of the row
+	 * @return array
+	 */
+	protected function buildLine($cols, $mapping, $row)
+	{
+		$line = array(
+			'date_op' => null,
+			'value_date' => null,
+			'amount' => null,
+			'description' => '',
+			'reference' => '',
+			'movement_type' => '',
+			'counterparty_name' => '',
+			'counterparty_account' => '',
+			'balance' => null,
+			'raw_line' => mb_substr($row, 0, 2000, 'UTF-8'),
+		);
+		foreach ($mapping as $field => $idx) {
+			if (!isset($cols[$idx])) {
+				continue;
+			}
+			$value = trim((string) $cols[$idx]);
+			if ($field == 'date') {
+				$line['date_op'] = $this->parseDate($value);
+			} elseif ($field == 'value_date') {
+				$line['value_date'] = $this->parseDate($value);
+				if (empty($line['date_op'])) {
+					$line['date_op'] = $line['value_date'];
+				}
+			} elseif ($field == 'amount' || $field == 'balance') {
+				$line[$field] = $this->parseAmount($value);
+			} else {
+				$line[$field] = $value;
+			}
+		}
+		return $line;
+	}
+
+	/**
+	 * Versions before 2.10.5 stored "?" for accents and could cut off long texts. Give a line that is already
+	 * there the better text of the file. Only texts change: status, match and booking stay.
+	 *
+	 * @param  string $hash Hash of the stored line
+	 * @param  array  $line Line of the file
+	 * @return int          1 when a text was repaired, else 0
+	 */
+	protected function repairTexts($hash, $line)
+	{
+		$fields = array('description', 'reference', 'movement_type', 'counterparty_name', 'counterparty_account', 'raw_line');
+		$where = " WHERE entity = ".((int) $this->entity)." AND line_hash = '".$this->db->escape($hash)."'";
+		$resql = $this->db->query("SELECT ".implode(', ', $fields)." FROM ".MAIN_DB_PREFIX."banksync_line".$where);
+		$stored = $resql ? $this->db->fetch_object($resql) : null;
+		if (!$stored) {
+			return 0;
+		}
+		$set = array();
+		foreach ($fields as $field) {
+			$old = (string) $stored->$field;
+			$new = (string) $line[$field];
+			$less = substr_count($new, '?') - substr_count($old, '?');
+			if ($new !== $old && ($less < 0 || ($less == 0 && mb_strlen($new, 'UTF-8') > mb_strlen($old, 'UTF-8')))) {
+				$set[] = $field." = '".$this->db->escape($new)."'";
+			}
+		}
+		return ($set && $this->db->query("UPDATE ".MAIN_DB_PREFIX."banksync_line SET ".implode(', ', $set).$where)) ? 1 : 0;
+	}
+
+	/**
+	 * Where is every movement of a file in BankSync? Nothing is stored.
+	 *
+	 * @param  array $lines     Parsed lines (parseFile)
+	 * @param  int   $fkAccount Dolibarr bank account id
+	 * @return array            Same keys as $lines: null when not in BankSync, else the stored line (rowid, status, fk_bank, statement...)
+	 */
+	public function locateLines($lines, $fkAccount)
+	{
+		$wanted = array();
+		foreach ($lines as $k => $line) {
+			$hashes = array_merge(array($line['line_hash'], hash('sha256', $line['line_hash'].'|account'.((int) $fkAccount))), $line['other_hashes']);
+			foreach ($hashes as $hash) {
+				$wanted[$hash][] = $k;
+			}
+		}
+		$found = array_fill_keys(array_keys($lines), null);
+		foreach (array_chunk(array_keys($wanted), 300) as $chunk) {
+			$sql = "SELECT l.rowid, l.line_hash, l.fk_import, l.date_op, l.status, l.match_type, l.fk_bank, i.rowid as import_id, i.ref, i.statement_ref, i.fk_bank_account, ba.label as account";
+			$sql .= " FROM ".MAIN_DB_PREFIX."banksync_line as l LEFT JOIN ".MAIN_DB_PREFIX."banksync_import as i ON i.rowid = l.fk_import";
+			$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."bank_account as ba ON ba.rowid = i.fk_bank_account";
+			$sql .= " WHERE l.entity = ".((int) $this->entity)." AND l.line_hash IN ('".implode("','", $chunk)."')";
+			$resql = $this->db->query($sql);
+			while ($resql && ($o = $this->db->fetch_object($resql))) {
+				foreach ($wanted[$o->line_hash] as $k) {
+					// The same text can be on another account too: the line on this account counts
+					if ($found[$k] === null || (int) $o->fk_bank_account == (int) $fkAccount) {
+						$found[$k] = $o;
+					}
+				}
+			}
+		}
+		return $found;
 	}
 
 	/**
@@ -461,24 +780,50 @@ class BankSyncParser
 	 * @param  int   $importId Import rowid
 	 * @param  array $lines    Parsed lines
 	 * @param  int   $fkAccount Dolibarr bank account id
-	 * @return array array('inserted'=>int, 'duplicates'=>int, 'skipped'=>int)
+	 * @return array array('inserted'=>int, 'duplicates'=>int, 'skipped'=>int, 'replaced'=>int, 'repaired'=>int, 'error'=>string)
 	 */
 	public function storeLines($importId, $lines, $fkAccount = 0)
 	{
 		$inserted = 0;
 		$duplicates = 0;
 		$skipped = 0;
+		$replaced = 0;
+		$repaired = 0;
+		$error = '';
+		// Longest text each column can hold: MySQL refuses the whole line when one is longer
+		$sizes = array('reference' => 255, 'movement_type' => 64, 'counterparty_name' => 255, 'counterparty_account' => 64);
 		$now = date('Y-m-d H:i:s');
 
 		foreach ($lines as $line) {
-			if ($this->hashExists($line['line_hash'])) {
+			foreach ($sizes as $field => $size) {
+				$line[$field] = mb_substr((string) $line[$field], 0, $size, 'UTF-8');
+			}
+			// Emoji and the like do not fit in the utf8 tables of many Dolibarr databases
+			foreach (array('description', 'reference', 'movement_type', 'counterparty_name', 'counterparty_account', 'raw_line') as $field) {
+				$clean = preg_replace('/[\x{10000}-\x{10FFFF}]/u', '?', (string) $line[$field]);
+				$line[$field] = ($clean === null ? '' : $clean);
+			}
+
+			// The same text can be on two bank accounts (a fee on both): only a duplicate on this account counts
+			$hashOnAccount = hash('sha256', $line['line_hash'].'|account'.((int) $fkAccount));
+			$known = '';
+			foreach (array_merge(array($line['line_hash'], $hashOnAccount), empty($line['other_hashes']) ? array() : $line['other_hashes']) as $hash) {
+				if ($known === '' && $this->hashExists($hash, $fkAccount)) {
+					$known = $hash;
+				}
+			}
+			if ($known !== '') {
 				$duplicates++;
+				$repaired += $this->repairTexts($known, $line);
 				continue;
+			}
+			if ($this->hashExists($line['line_hash'])) {
+				$line['line_hash'] = $hashOnAccount;
 			}
 
 			$sql = "INSERT INTO ".MAIN_DB_PREFIX."banksync_line";
 			$sql .= " (entity, fk_import, fk_bank_account, line_hash, date_op, value_date, amount, description, reference,";
-			$sql .= " movement_type, counterparty_name, counterparty_account, raw_line, status, datec)";
+			$sql .= " movement_type, counterparty_name, counterparty_account, balance, raw_line, status, datec)";
 			$sql .= " VALUES (".((int) $this->entity).", ".((int) $importId).", ".((int) $fkAccount).",";
 			$sql .= " '".$this->db->escape($line['line_hash'])."',";
 			$sql .= " ".($line['date_op'] ? "'".$this->db->escape($line['date_op'])."'" : "null").",";
@@ -489,17 +834,26 @@ class BankSyncParser
 			$sql .= " '".$this->db->escape($line['movement_type'])."',";
 			$sql .= " '".$this->db->escape($line['counterparty_name'])."',";
 			$sql .= " '".$this->db->escape($line['counterparty_account'])."',";
+			$sql .= " ".(isset($line['balance']) && $line['balance'] !== null ? ((float) $line['balance']) : "null").",";
 			$sql .= " '".$this->db->escape($line['raw_line'])."',";
 			$sql .= " 'pending', '".$now."')";
 
 			$resql = $this->db->query($sql);
 			if ($resql) {
 				$inserted++;
+				if (!empty($line['wrong_hash']) && $fkAccount > 0) {
+					// An older version stored this movement with a wrong amount: remove that line, unless it is booked
+					$sql = "DELETE FROM ".MAIN_DB_PREFIX."banksync_line WHERE entity = ".((int) $this->entity)." AND line_hash = '".$this->db->escape($line['wrong_hash'])."' AND (fk_bank IS NULL OR fk_bank = 0)";
+					$sql .= " AND fk_import IN (SELECT i.rowid FROM ".MAIN_DB_PREFIX."banksync_import as i WHERE i.fk_bank_account = ".((int) $fkAccount).")";
+					$resql = $this->db->query($sql);
+					$replaced += $resql ? (int) $this->db->affected_rows($resql) : 0;
+				}
 			} else {
 				$skipped++;
+				$error = $this->db->lasterror();
 			}
 		}
 
-		return array('inserted' => $inserted, 'duplicates' => $duplicates, 'skipped' => $skipped);
+		return array('inserted' => $inserted, 'duplicates' => $duplicates, 'skipped' => $skipped, 'replaced' => $replaced, 'repaired' => $repaired, 'error' => $error);
 	}
 }

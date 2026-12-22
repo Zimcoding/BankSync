@@ -11,6 +11,7 @@ create table llx_banksync_import
   ref              varchar(30) NOT NULL,
   entity           integer DEFAULT 1 NOT NULL,
   fk_bank_account  integer,
+  statement_ref    varchar(50),                   -- bank statement number used for the Dolibarr reconciliation
   filename         varchar(255),
   nb_lines         integer DEFAULT 0,
   nb_verified      integer DEFAULT 0,

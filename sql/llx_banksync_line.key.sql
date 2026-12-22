@@ -10,3 +10,4 @@ ALTER TABLE llx_banksync_line ADD INDEX idx_banksync_line_import (fk_import);
 ALTER TABLE llx_banksync_line ADD INDEX idx_banksync_line_status (status, entity);
 ALTER TABLE llx_banksync_line ADD INDEX idx_banksync_line_date (date_op);
 ALTER TABLE llx_banksync_line ADD INDEX idx_banksync_line_pair (transfer_pair);
+ALTER TABLE llx_banksync_line ADD INDEX idx_banksync_line_fk_bank (fk_bank);

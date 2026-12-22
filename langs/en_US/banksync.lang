@@ -23,7 +23,7 @@ BankSyncFieldCounterpartyAccount=Counterparty account (IBAN)
 BankSyncFieldMovementType=Movement type
 BankSyncNotUsed=Not used
 BankSyncAnalyze=Import and analyze
-BankSyncImportHelp=Supported formats: CSV and TSV. BankSync detects the delimiter and maps common column names (Dutch, German, French, English) automatically; you can adjust the mapping on the next step. Each movement is hashed so it can never be imported twice.
+BankSyncImportHelp=Supported formats: Belgian CODA (.cod, also in a .zip) and CSV/TSV. A CODA file is imported right away: the bank account is found by its IBAN, the balance and structured communication come from the file. For CSV, BankSync detects the delimiter and maps common column names (Dutch, German, French, English) automatically; you can adjust the mapping on the next step. Each movement is imported only once.
 BankSyncImportDone=Imported %s new movement(s); %s duplicate(s) skipped.
 BankSyncDashboardTitle=Sync dashboard
 BankSyncNbLines=Lines
@@ -56,8 +56,8 @@ BankSyncMatchConfirmed=Match confirmed and moved to the Verified tab. No payment
 BankSyncTransferVerified=Transfer verified: line moved to the Verified tab.
 BankSyncPaymentCreated=Payment %s created for invoice %s (amount %s) and linked to bank account "%s".
 BankSyncInvoiceMarkedPaid=Invoice %s has been marked as paid.
-BankSyncUpdatePaymentHelp=Creates a Dolibarr payment for the matched invoice, records it on the selected bank account and, when the invoice is fully covered, sets it to paid.
-BankSyncConfirmOnlyHelp=Only marks this line as verified. No payment is created and the invoice is not changed.
+BankSyncUpdatePaymentHelp=Creates the Dolibarr payment of the matched invoice on the bank account of this statement and reconciles it with the statement number. The invoice is set to paid when nothing is left to pay. Refused when the money goes the wrong way or the amount is more than what is left.
+BankSyncConfirmOnlyHelp=Confirms the match. When it is an existing bank movement or payment, that bank line is reconciled with the statement number. No payment is created.
 BankSyncDashboardHelp=Suggested = BankSync thinks this line matches an invoice/payment (check and confirm). Update Payment = creates the Dolibarr payment, records it on the bank account and marks the invoice paid when fully covered. Confirm match = only marks the line as verified, without creating a payment. Ignore = excludes the line (e.g. a bank fee). Transfers = money moved between your own accounts.
 BankSyncOrphanReason=Status
 BankSyncOrphanExplanation=This Dolibarr payment has no counterpart in the imported statement.
@@ -69,7 +69,7 @@ BankSyncDateTolerance=Date tolerance (days)
 BankSyncDateToleranceHelp=Maximum number of days between a statement date and a Dolibarr date for an automatic match.
 BankSyncDefaultAccount=Default bank account
 BankSyncErrorNoFile=No file uploaded.
-BankSyncErrorBadExtension=Only .csv, .tsv and .txt files are supported.
+BankSyncErrorBadExtension=Only .cod, .coda, .zip, .csv, .tsv and .txt files are supported.
 BankSyncErrorUploadFailed=The uploaded file could not be stored.
 BankSyncErrorMappingRequired=Date and Amount columns are mandatory.
 BankSyncErrorNoLines=No valid lines found. Check the column mapping (date and amount).
@@ -108,7 +108,7 @@ BankSyncLinkInvoice=Link invoice
 BankSyncLinkInvoiceHelp=Attach an invoice to this transfer so both sides can be compared here. This does not create a payment.
 BankSyncInvoiceLinked=Invoice %s linked to the transfer for comparison.
 BankSyncTransferLinkCleared=Document link removed from the transfer.
-BankSyncTransferVerifyHelp=Marks this transfer (and its pair) as reviewed and moves it to the Verified tab. No payment is created.
+BankSyncTransferVerifyHelp=Marks this transfer as reviewed. When it is matched to an existing bank movement, that bank line is reconciled. Use "Transfer to/from" to record a transfer with one of your own accounts.
 BankSyncTabInvoices=Open invoices
 BankSyncTransferList=Transfers to review
 BankSyncDocLinked=Dolibarr document
@@ -136,3 +136,289 @@ BankSyncTo=To
 BankSyncVerifiedTransfers=Verified transfers
 BankSyncVerifiedMark=Verified by BankSync
 BankSyncCheckmarkCol=BankSync
+
+# 1.8.0
+BankSyncStatementRef=Statement number
+BankSyncStatementRefHelp=Number of the bank statement, used as the statement number when lines are reconciled in Dolibarr (Bank > Reconcile). Left empty, it becomes the year and month of the last line, e.g. 202612.
+BankSyncBooked=Booked
+BankSyncReconciled=Reconciled
+BankSyncReconciledWith=Reconciled with statement %s.
+BankSyncReconcileVerified=Reconcile verified lines
+BankSyncReconcileVerifiedHelp=Marks the Dolibarr bank lines of all verified statement lines as reconciled with the statement number. Lines matched to an existing bank movement are linked to it first.
+BankSyncLinesReconciled=%s bank lines reconciled with statement %s.
+BankSyncCreditNote=Credit note
+BankSyncDocSupplierInvoice=Supplier invoice
+BankSyncDocSupplierPayment=Supplier payment
+BankSyncTransferTo=Transfer
+BankSyncBookTransferTo=Transfer to
+BankSyncBookTransferFrom=Transfer from
+BankSyncBookTransferHelp=Records this line as a transfer between this bank account and the chosen own account: one bank line on each account, linked to each other, as in Bank > Internal transfer.
+BankSyncBookTransferConfirm=Record this line as an internal transfer with the chosen account?
+BankSyncTransferBooked=Transfer of %s with %s recorded.
+BankSyncTransferLabel=Transfer from %s to %s
+BankSyncErrorLineAlreadyBooked=This statement line is already booked in Dolibarr (or its bank movement is used by another line).
+BankSyncErrorInvoiceNotOpen=The invoice is not open (not validated, or already paid).
+BankSyncErrorWrongDirection=The money goes the wrong way for invoice %s: money in pays a customer invoice or a supplier credit note, money out pays a supplier invoice or a customer credit note.
+BankSyncErrorMoreThanRemain=The amount %s is more than what is left to pay on invoice %s (%s). Pay it manually if part of it belongs to another invoice.
+BankSyncErrorNoPaymentRight=You are not allowed to record payments for this invoice type or to modify bank lines.
+BankSyncErrorNoTransferRight=You are not allowed to record internal transfers.
+BankSyncErrorNoReconcileRight=You are not allowed to reconcile bank lines.
+BankSyncErrorNoStatementRef=Fill in the statement number first.
+BankSyncErrorBankLineNotFound=Dolibarr bank line not found.
+BankSyncErrorTransferAccount=Choose another open bank account of your own.
+BankSyncErrorTransferCurrency=Both bank accounts must have the same currency.
+BankSyncErrorTransferFailed=Recording the transfer failed
+
+# 1.9.0
+BankSyncFieldBalance=Balance after the line (optional)
+BankSyncBalance=Balance
+BankSyncCommunication=Communication
+BankSyncScore=Score
+BankSyncMassPay=Pay matched invoices
+BankSyncMassConfirm=Confirm matches
+BankSyncIgnoreHelp=Leaves this line out (e.g. a bank fee). Nothing is booked in Dolibarr.
+BankSyncBalanceOpening=Opening balance (statement)
+BankSyncBalanceClosing=Closing balance (statement) on %s
+BankSyncBalanceInDolibarr=Balance in Dolibarr on %s
+BankSyncBalanceDifference=Difference
+BankSyncBalanceDifferenceHelp=Statement balance minus the Dolibarr balance of this bank account on the same day. It is 0 when every movement is booked in Dolibarr.
+BankSyncBalanceChecks=Balance checks
+BankSyncBalanceGaps=%s gaps in the statement
+BankSyncBalanceGapsHelp=Lines where the previous balance plus the amount does not give the balance of the line: lines are missing from this import (or were imported earlier) or are doubled.
+BankSyncBalanceShifts=%s days with a new difference
+BankSyncBalanceShiftsHelp=Days on which the difference with Dolibarr changes: on that day a movement is missing or doubled in Dolibarr, has another amount, or is on another date.
+BankSyncBalanceGap=Gap %s
+BankSyncBalanceGapHelp=The balance of the previous line plus this amount differs by %s from the balance on the statement: lines are missing or doubled before this one.
+BankSyncBalanceShift=Dolibarr %s
+BankSyncBalanceShiftHelp=Dolibarr balance at the end of this day: %s. Difference with the statement: %s, changed since the previous day: a movement of this day is missing or doubled in Dolibarr, has another amount, or is on another date.
+BankSyncBalanceDolibarr=Dolibarr %s
+BankSyncBalanceDolibarrHelp=Balance of the bank account in Dolibarr at the end of this day.
+BankSyncBalanceNone=No balance column in this statement: map the "Balance" column at import to check the running balance.
+
+# 2.0.0 CODA
+BankSyncCodaOperation=BankSync: import CODA bank statement (attachment)
+BankSyncCodaNotCoda=%s is not a CODA file (and holds none).
+BankSyncCodaNoAccount=No open bank account in Dolibarr with IBAN %s: add the IBAN to the bank account card.
+BankSyncCodaClosingMismatch=Statement %s: the movements add up to %s but the bank gives a closing balance of %s. Check the statement.
+BankSyncCodaAlreadyImported=Statement %s was already imported.
+BankSyncCodaImported=Statement %s imported: %s movements, %s verified, %s suggested, %s to check.
+BankSyncCodaNoZip=The PHP zip extension is missing on the server: send the CODA files unzipped.
+BankSyncCodaSenders=Allowed senders of CODA mails
+BankSyncCodaSendersHelp=For the email collector operation "import CODA bank statement". Comma separated e-mail addresses or domains starting with @ (your bank, CodaBox, your accountant). Mails from other senders are skipped. Nothing is booked automatically: you still confirm every payment on the dashboard.
+BankSyncCodaSenderRefused=CODA mail skipped: sender %s is not in the allowed senders (BankSync setup).
+BankSyncCodaNoAttachment=No CODA file found in the attachments.
+
+# 2.1.0 Unmatched payments
+MenuBankSyncUnmatched=Unmatched payments
+BankSyncUnmatched=Unmatched payments (all statements)
+BankSyncUnmatchedHelp=Statement lines of all imports that are not booked or ignored yet, newest first. Search on name, IBAN, communication or statement, or on the exact amount.
+BankSyncSearchText=Name, IBAN, communication...
+BankSyncMoneyIn=Money in
+BankSyncMoneyOut=Money out
+BankSyncStatement=Statement
+BankSyncSuggestion=Suggestion
+BankSyncNoUnmatched=No unmatched payments.
+BankSyncPayInvoices=Link invoices
+BankSyncPayInvoicesHelp=Tick one or more open documents of the same thirdparty. Credit notes are settled in full first, then the invoices oldest first; the last one may stay partly open. One payment is created on the bank account of the statement and reconciled.
+BankSyncFilterInvoices=Filter on thirdparty or ref
+BankSyncPaySelected=Pay selected invoices
+BankSyncSelectedTotal=Selected:
+BankSyncLeftOnPayment=still to assign:
+BankSyncPaymentShort=more than the payment, the oldest are paid first
+BankSyncCustomer=Customer
+BankSyncSupplier=Supplier
+BankSyncMultiPaid=Payment %s created for %s (%s).
+BankSyncMultiSkipped=Not needed for this payment: %s.
+BankSyncErrorMultiMixed=Select only customer documents or only supplier documents.
+BankSyncErrorMultiThirdparty=All selected documents must belong to the same thirdparty.
+BankSyncErrorMultiMoreThanRemain=The payment (%s) is more than what the selected documents have left (%s). Select more documents.
+BankSyncUnmatchedIgnored=%s payment(s) ignored.
+BankSyncUnmatchedNoneSelected=Select at least one payment.
+
+# 2.2.0 Remainder and tolerance
+BankSyncRemainder=Not covered by the payment:
+BankSyncRemainderOpen=Leave open
+BankSyncRemainderNote=Note
+BankSyncRemainderHelp=The invoice paid last stays partly open, or is closed with one of the reasons of Dolibarr's "Classify paid" (same codes, visible on the invoice).
+BankSyncClose_discount_vat=Close: discount granted (escompte)
+BankSyncClose_badcustomer=Close: customer will not pay
+BankSyncClose_badsupplier=Close: supplier will not be paid
+BankSyncClose_bankcharge=Close: bank charges
+BankSyncClose_withholdingtax=Close: withholding tax
+BankSyncClose_other=Close: other (rounding difference)
+BankSyncSmallDifference=small difference, invoice closed as paid:
+BankSyncMultiClosed=Closed with a reason: %s.
+BankSyncMultiDifference=Difference of %s accepted (within the tolerance).
+BankSyncErrorCloseCode=Unknown reason to close the invoice.
+BankSyncPayTolerance=Payment difference tolerance
+BankSyncPayToleranceHelp=A payment up to this much higher than the invoices is accepted (VAT rounded differently) and the invoice is closed as paid. Smaller payments can always be booked: the rest stays open or is closed with a reason.
+
+# 2.3.0 Excess as available credit
+BankSyncToCredit=Keep the rest as available credit:
+BankSyncToCreditHelp=The invoice paid last gets the whole rest and is closed; the rest becomes available credit of this thirdparty, as with "Convert excess received into available credit" on the invoice. Use it on a later invoice via Discounts.
+BankSyncMultiCredit=%s kept as available credit.
+BankSyncErrorCreditStandardOnly=Available credit is only possible from a standard invoice.
+
+# 2.4.0 To link tab
+BankSyncTabUnmatched=To link
+BankSyncUnmatchedThis=Payments to link (this statement)
+BankSyncUnmatchedAll=Payments to link (all statements)
+BankSyncSearchAllStatements=Search all statements
+BankSyncUnmatchedHelpThis=Lines of statement %s that are not booked or ignored yet.
+BankSyncUnmatchedHelpAll=Lines of all statements that are not booked or ignored yet; the Statement column shows where each comes from.
+
+# 2.5.0 Progress and line details
+BankSyncProgressTitle=Progress
+BankSyncProgress=Booked %s of %s - to link %s - ignored %s
+BankSyncStatementDone=Done
+BankSyncLineDetail=Line details
+BankSyncLineFromFile=In the bank file
+BankSyncLineInDolibarr=In Dolibarr
+BankSyncRawLine=Original line
+BankSyncBankEntry=Bank entry
+BankSyncCheckOk=OK
+BankSyncDaysApart=%s day(s) apart
+BankSyncAmountDiffers=amount differs
+BankSyncNotReconciledWithStatement=not reconciled with this statement
+BankSyncBookedOldVersion=Booked by a BankSync version before 1.8.0: the bank entry is not known.
+BankSyncNotBooked=Not booked yet
+BankSyncLinePaidDocuments=Paid with this line
+BankSyncPaidHere=Paid with this line
+
+# 2.6.0 Link to existing bank entries
+BankSyncExistingEntries=Already in Dolibarr: bank entries with this amount
+BankSyncExistingEntriesWarning=%s bank entry(ies) with this amount already exist in Dolibarr and are not reconciled. If this payment is one of them, link it below: paying an invoice again would book it twice.
+BankSyncBehindEntry=Payment / thirdparty
+BankSyncLinkEntry=Link
+BankSyncLinkEntryHelp=Link this statement line to this existing bank entry and reconcile it. No new payment is made.
+BankSyncEntryLinked=Linked to the existing bank entry.
+BankSyncErrorBankEntryNotAllowed=This bank entry cannot be linked: other account, already reconciled or used, or amount/date too far off.
+
+# 2.6.1 Find an existing payment
+BankSyncFindPayment=Find an existing payment
+BankSyncFindPaymentPlaceholder=Payment ref, invoice ref, customer/supplier or amount
+BankSyncFindPaymentNone=No payment found.
+BankSyncReasonNoBankEntry=payment has no bank entry
+BankSyncReasonOtherAccount=booked on account %s
+BankSyncReasonUsed=already linked to a line of statement %s
+BankSyncReasonReconciled=already reconciled (statement %s)
+BankSyncReasonAmount=amount %s instead of %s
+
+# 2.7.0 Link from the bank entry
+BankSyncPickLine=Link to bank statement line
+BankSyncPickAllDates=Show all dates (not only 60 days around)
+BankSyncPickNone=No unlinked statement line with this amount on this account. Import the statement first, or tick "all dates".
+BankSyncLinkedToStatement=Linked to a line of statement %s
+BankSyncNotLinked=Not linked to a statement line
+
+# 2.8.0 Cancel out
+BankSyncMassCancelOut=Cancel out against each other
+BankSyncCancelOut=Cancel out
+BankSyncCancelOutHelp=Both lines leave the lists; nothing is booked in Dolibarr (money in and back out). Can be undone on the line details.
+BankSyncCancelCandidates=Opposite amount on this account (refund, bounced payment)
+BankSyncCancelNeedTwo=Select at least two lines that add up to zero.
+BankSyncCancelNotOpen=Only lines that are not booked or ignored can be cancelled out.
+BankSyncCancelOtherAccount=The lines are on different bank accounts.
+BankSyncCancelNotZero=The selected lines do not add up to zero (total %s).
+BankSyncCancelDone=%s lines cancelled out against each other.
+BankSyncCancelUndone=Cancel-out undone: the lines are back under To link.
+BankSyncCancelled=Cancelled out (nothing booked)
+BankSyncCancelledAgainst=Cancelled out against
+BankSyncCancelUndo=Undo cancel-out
+
+# 2.9.0 Statements per month, comparison bank - Dolibarr
+BankSyncCompareTitle=Compare bank and Dolibarr
+BankSyncCompareNone=No statements imported yet for a bank account.
+BankSyncAllMonths=All months
+BankSyncOnlyDifferent=Only months with differences
+BankSyncCompareAllOk=Bank and Dolibarr match from %s to %s: every movement is in both.
+BankSyncCompareFirstBad=The first difference is in %s. %s of %s months have differences. Start with the oldest month.
+BankSyncCompareStart=Before the first statement line (%s) the balance already differed by %s (bank minus Dolibarr): check the opening balance of the bank account in Dolibarr, or import older statements.
+BankSyncMovesBank=Movements bank
+BankSyncMovesDolibarr=Movements Dolibarr
+BankSyncMonthDiffHelp=Movements of this month only: bank minus Dolibarr (value date).
+BankSyncCause=Cause
+BankSyncEndBank=End balance bank
+BankSyncEndDolibarr=End balance Dolibarr
+BankSyncEndDiff=Difference in balance
+BankSyncEndDiffHelp=Carries over from month to month, so an old difference stays visible here until it is solved.
+BankSyncNoStatement=no statement lines
+BankSyncNbOnlyBank=%s only at the bank
+BankSyncNbOnlyDolibarr=%s only in Dolibarr
+BankSyncNbOther=%s with another amount or month
+BankSyncNbUnlinked=%s found in both, not linked yet
+BankSyncNbStatements=%s statements
+BankSyncMissingLines=Statement lines missing or double: %s
+BankSyncMissingLinesHelp=The balance of the bank does not follow from the imported lines: import the statement of this period again to add the missing lines.
+BankSyncOnlyBank=Only at the bank (not booked in Dolibarr)
+BankSyncOnlyDolibarr=Only in Dolibarr (not on the statement)
+BankSyncOther=Another amount or another month
+BankSyncOtherHelp=The movement is in both, but with another amount, or dated in another month. One in another month shows in both months and evens out.
+BankSyncNotLinkedYet=In both, not linked yet
+BankSyncNotLinkedYetHelp=Suggested match, or the same amount within the date tolerance. Causes no difference; open the line to link it.
+BankSyncWhyIgnored=Ignored in BankSync
+BankSyncWhyCancelled=Cancelled out against a line in another month
+BankSyncWhyDeleted=Was booked, but the bank entry was deleted in Dolibarr
+BankSyncWhyReconciled=Reconciled by hand with statement %s
+BankSyncMaybeDouble=Possibly booked twice
+BankSyncOtherEntry=other entry
+BankSyncImportedOn=Imported on
+BankSyncSplitMonths=Split by month
+BankSyncSplitMonthsLabel=One statement per month (number = year and month, e.g. 202612)
+BankSyncSplitMonthsHelp=A file that covers a longer period becomes one statement per month. New lines of a month that was already imported are added to the statement of that month.
+BankSyncSplitConfirm=Split this statement into %s statements, one per month? Bookings and matches are kept. Entries already reconciled with this statement number get the number of their month.
+BankSyncSplitDone=Split into %s statements, one per month.
+BankSyncSplitRenumbered=%s reconciled bank entries got the number of their month.
+BankSyncSplitNothing=This statement cannot be split by month.
+BankSyncSpansMonths=This statement covers %s months (%s to %s). Split it by month for a better overview.
+BankSyncSpansMonthsShort=Covers more than one month: open it to split by month
+
+# 2.10.0 Suggested internal transfers
+BankSyncInternalTransferTo=Internal transfer to %s
+BankSyncInternalTransferFrom=Internal transfer from %s
+BankSyncOtherAccount=Other account
+BankSyncMassBookTransfers=Book suggested internal transfers
+BankSyncTransferWhyIban=Internal transfer: IBAN of an own account
+BankSyncTransferWhyLearned=Internal transfer: same counterparty as an earlier booked transfer
+BankSyncTransferWhyMirror=Internal transfer: opposite amount on another own account
+BankSyncTransferWhyName=Internal transfer: the counterparty is your own company
+BankSyncTransferLinkedExisting=Transfer of %s with %s was already booked from the other account: linked, not booked twice.
+
+# 2.10.2 Confirmation popup
+BankSyncTransferPopupTitle=Book internal transfer
+BankSyncTransferPopupQuestion=Book this internal transfer in Dolibarr?
+BankSyncTransferPopupHelp=Dolibarr gets an entry on both accounts. If the transfer was already booked from the statement of the other account, it is only linked.
+
+# 2.10.3 Booking conflicts and unlink
+BankSyncConflictThisLine=This line is already booked in Dolibarr.
+BankSyncConflictOtherLine=The Dolibarr entry of this suggestion is already linked to another line: %s (statement %s).
+BankSyncConflictOtherAccount=The Dolibarr entry of this suggestion is on another bank account: %s.
+BankSyncConflictDeleted=The Dolibarr entry of this suggestion no longer exists. Click Re-analyze.
+BankSyncConflictOpen=Open
+BankSyncUnlinkButton=Unlink
+BankSyncUnlinkConfirm=Unlink this line from Dolibarr? The line goes back to "To link". The payment or transfer in Dolibarr is NOT deleted; its reconciliation with this statement is undone.
+BankSyncLineUnlinked=Line unlinked: it can be linked again.
+BankSyncUnlinkNoRight=This entry is reconciled and you do not have the Dolibarr right to reconcile bank entries.
+BankSyncReleased=%s line(s) are back in "To link", because their entry was deleted in Dolibarr.
+
+# 2.10.4 Lines that got lost
+BankSyncImportNotStored=%s line(s) could NOT be stored: %s
+BankSyncImportUnreadable=%s row(s) of the file were not imported, because no date or amount was found:
+BankSyncStateOpen=Still to link
+BankSyncStateIgnored=Ignored
+BankSyncStateBooked=Booked
+BankSyncStateAll=All lines
+BankSyncRestore=Restore
+BankSyncImportReplaced=%s line(s) that an older version had read with a wrong amount were replaced.
+
+# 2.11.0 Check file
+BankSyncCheckFile=Check file
+BankSyncCheckFileHelp=Shows for every movement in the file where it is in BankSync. Nothing is imported.
+BankSyncCheckResult=%s movements in the file: %s in BankSync, %s missing, %s rows not readable.
+BankSyncCheckUnreadable=Rows without a readable date or amount:
+BankSyncCheckFilter=Search name, text, IBAN or amount
+BankSyncCheckWhere=Where in BankSync
+BankSyncCheckMissing=Missing
+BankSyncCheckNoStatement=stored without a statement
+BankSyncCheckOtherAccount=but found on account %s:
+BankSyncImportRepaired=Texts of %s existing line(s) repaired (accents, cut off texts).
