@@ -168,6 +168,15 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      were only declared conditionally (`function_exists` guards) *after*
      their first call, so PHP hit a fatal "Call to undefined function" on
      every dashboard load. The declarations are unconditional again.
+   - The *To link* tab works again: `unmatched.php` is part of the module
+     now. It lists the lines of the statement (or of all statements when
+     opened from the menu) that are not booked or ignored yet, with a line
+     detail view to link an existing Dolibarr bank entry (and reconcile it),
+     confirm the suggestion, book an internal transfer or ignore.
+   - The Match column of *Possible matches* shows the document number(s)
+     behind the match: the invoice of a matched payment and, for a match on
+     an existing bank movement, the invoice number and third party resolved
+     through that movement's payment link (instead of just "#rowid").
 
 ## Structure
 
@@ -181,6 +190,7 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
 ├── import.php              Upload + column mapping wizard
 ├── index.php               List of imports
 ├── dashboard.php           Sync dashboard (verify / update / ignore)
+├── unmatched.php           To link: unbooked lines + link to existing entries
 ├── img/                    Module icons
 ├── langs/                  en_US, nl_NL, de_DE, fr_FR
 └── sql/                    Table definitions (also auto-created at activation)

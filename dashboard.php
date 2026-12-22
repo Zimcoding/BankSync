@@ -18,6 +18,7 @@ require_once __DIR__.'/../../main.inc.php';
 
 require_once __DIR__.'/class/banksyncmatcher.class.php';
 require_once __DIR__.'/lib/banksync.lib.php';
+require_once __DIR__.'/lib/banksync.booking.lib.php';
 
 $langs->loadLangs(array('banksync@banksync', 'banks', 'compta', 'bills', 'suppliers'));
 
@@ -152,7 +153,7 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 				$error++;
 				$errors[] = $langs->trans("BankSyncErrorLineNotFound");
 			} else {
-				$res = banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoiceId, $line, $accountId, $paymentMode);
+				$res = banksyncCreatePayment($db, $user, $langs, $invoiceType, $invoiceId, $line, $accountId, $paymentMode);
 				if (!empty($res['ok'])) {
 					banksyncRefreshImportCounters($db, $import->rowid);
 					$accountLabel = isset($accountDisplay[$accountId]) ? $accountDisplay[$accountId] : (isset($accounts[$accountId]) ? $accounts[$accountId] : (string) $accountId);
@@ -236,7 +237,7 @@ if ($action == 'updatepayment' && $user->rights->banksync->import->write) {
 					$skipped++;
 					continue;
 				}
-				$resPay = banksyncCreatePayment($db, $conf, $user, $langs, $invObj->itype, $invObj->id, $cands[0], $accountId, $paymentMode);
+				$resPay = banksyncCreatePayment($db, $user, $langs, $invObj->itype, $invObj->id, $cands[0], $accountId, $paymentMode);
 				if (!empty($resPay['ok'])) {
 					$done++;
 				} else {
@@ -356,6 +357,37 @@ if ($action == 'confirmsuggested' && $user->rights->banksync->import->write) {
 	exit;
 }
 
+// Book an internal transfer for a statement line (button from the transfer
+// tab and the To link page; from=unmatched sends the user back there).
+if ($action == 'booktransfer' && $user->rights->banksync->import->write) {
+	$lineId = GETPOST('lineid', 'int');
+	$accountTo = GETPOST('accountto', 'int');
+	$from = GETPOST('from', 'alpha');
+	$line = banksyncFetchLine($db, $lineId);
+	if (!$line) {
+		setEventMessages($langs->trans("BankSyncErrorLineNotFound"), null, 'errors');
+	} else {
+		$resTransfer = banksyncCreateTransfer($db, $user, $langs, $line, (int) $import->fk_bank_account, $accountTo);
+		if (!empty($resTransfer['ok'])) {
+			banksyncRefreshImportCounters($db, $import->rowid);
+			if (!empty($resTransfer['existing'])) {
+				setEventMessages($langs->trans("BankSyncEntryLinked"), null, 'mesgs');
+			} else {
+				$toLabel = isset($accountDisplay[$accountTo]) ? $accountDisplay[$accountTo] : (isset($accounts[$accountTo]) ? $accounts[$accountTo] : (string) $accountTo);
+				setEventMessages($langs->trans("BankSyncTransferBooked", price(abs((float) $line->amount), 0, '', 1, -1, -1, $conf->currency), $toLabel), null, 'mesgs');
+			}
+		} else {
+			setEventMessages(null, array($resTransfer['error']), 'errors');
+		}
+	}
+	if ($from == 'unmatched') {
+		header('Location: '.dol_buildpath('/banksync/unmatched.php', 1).'?id='.((int) $id).($lineId ? '&lineid='.((int) $lineId) : '').'&token='.newToken());
+	} else {
+		header('Location: '.$_SERVER['PHP_SELF'].'?id='.((int) $id).'&tab=transfer&token='.newToken());
+	}
+	exit;
+}
+
 if ($action == 'reanalyze' && $user->rights->banksync->import->write) {
 	$matcher = new BankSyncMatcher($db, $conf->entity);
 	$matcher->run($import->rowid);
@@ -431,6 +463,25 @@ function banksyncRenderLine($db, $langs, $conf, $line, $openInvoices, $import, $
 			print '<a href="'.$doc['url'].'" target="_blank">'.dol_escape_htmltag($doc['ref']).'</a>';
 			if ($doc['name'] != '') {
 				print '<br>'.dol_escape_htmltag(dol_trunc($doc['name'], 40));
+			}
+			// The invoice number(s) behind the matched payment or bank movement:
+			// this is the receipt the money actually belongs to.
+			if (!empty($doc['invrefs'])) {
+				print '<br><span class="small"><span class="opacity70">'.$langs->trans("BankSyncInvoiceRefs").':</span> ';
+				if (!empty($doc['invlinks'])) {
+					$parts = array();
+					$seen = array();
+					foreach ($doc['invlinks'] as $l) {
+						if (!isset($seen[$l['label']])) {
+							$seen[$l['label']] = true;
+							$parts[] = '<a href="'.dol_escape_htmltag($l['url']).'" target="_blank">'.dol_escape_htmltag($l['label']).'</a>';
+						}
+					}
+					print implode(', ', $parts);
+				} else {
+					print dol_escape_htmltag($doc['invrefs']);
+				}
+				print '</span>';
 			}
 		} else {
 			// Fallback: link on the stored match label (translated if it is a core key).
@@ -549,170 +600,8 @@ function banksyncTranslateLabel($label)
 	return $label;
 }
 
-/**
- * Recompute the status counters of an import from its lines.
- *
- * @param DoliDB $db       Database handler
- * @param int    $importId Import id
- * @return void
- */
-function banksyncRefreshImportCounters($db, $importId)
-{
-	$counts = array('verified' => 0, 'suggested' => 0, 'discrepancy' => 0, 'transfer' => 0, 'ignored' => 0);
-	$resCount = $db->query("SELECT status, COUNT(*) as nb FROM ".MAIN_DB_PREFIX."banksync_line WHERE fk_import = ".((int) $importId)." GROUP BY status");
-	if ($resCount) {
-		while ($o = $db->fetch_object($resCount)) {
-			if (isset($counts[$o->status])) {
-				$counts[$o->status] = (int) $o->nb;
-			}
-		}
-		$db->free($resCount);
-	}
-	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_import SET nb_verified = ".((int) $counts['verified']).", nb_suggested = ".((int) $counts['suggested']).", nb_discrepancy = ".((int) $counts['discrepancy']).", nb_transfer = ".((int) $counts['transfer']).", nb_ignored = ".((int) $counts['ignored']);
-	$sql .= " WHERE rowid = ".((int) $importId);
-	$db->query($sql);
-}
 
 
-/**
- * Create a payment for an invoice from a bank line, link it to the bank
- * account, mark the invoice paid when fully covered and record the match
- * on the bank line. Everything runs inside its own transaction.
- *
- * @param DoliDB    $db          Database handler
- * @param Conf      $conf        Conf object
- * @param User      $user        User object
- * @param Translate $langs       Lang object
- * @param string    $invoiceType 'customer' or 'supplier'
- * @param int       $invoiceId   Invoice id (facture or facture_fourn)
- * @param object    $line        Bank line (rowid, date_op, amount, description, counterparty_name)
- * @param int       $accountId   Bank account id
- * @param string    $paymentMode Payment mode code (c_paiement.code, e.g. VIR)
- * @return array ok, paymentId, paymentRef, invoiceRef, paid, amount, error
- */
-function banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoiceId, $line, $accountId, $paymentMode)
-{
-	$result = array('ok' => false, 'paymentId' => 0, 'paymentRef' => '', 'invoiceRef' => '', 'paid' => false, 'amount' => 0.0, 'error' => '');
-
-	$db->begin();
-
-	if ($invoiceType == 'customer') {
-		require_once DOL_DOCUMENT_ROOT.'/compta/paiement/class/paiement.class.php';
-		require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
-
-		$facture = new Facture($db);
-		if ($facture->fetch($invoiceId) <= 0) {
-			$db->rollback();
-			$result['error'] = $langs->trans("BankSyncErrorInvoiceNotFound");
-			return $result;
-		}
-		$amount = abs((float) $line->amount);
-
-		$paiement = new Paiement($db);
-		$paiement->datepaye = $db->jdate($line->date_op);
-		$paiement->amounts = array($invoiceId => $amount);
-		$paiement->multicurrency_amounts = array();
-		$paiement->num_payment = '';
-		$paiement->paiementcode = $paymentMode;
-		$paiement->paiementid = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
-		$paiement->note = '[BankSync] '.dol_trunc($line->counterparty_name.' '.$line->description, 80);
-
-		$paymentId = $paiement->create($user, 0);
-		if ($paymentId < 0) {
-			$db->rollback();
-			$result['error'] = $langs->trans("BankSyncErrorPaymentFailed").': '.$paiement->error;
-			return $result;
-		}
-		$bankRes = $paiement->addPaymentToBank($user, 'payment', 'BankSync '.$facture->ref, $accountId, '', '');
-		if ($bankRes < 0) {
-			$db->rollback();
-			$result['error'] = $langs->trans("BankSyncErrorBankLinkFailed").': '.$paiement->error;
-			return $result;
-		}
-
-		$paidTotal = 0.0;
-		$resPaid = $db->query("SELECT SUM(amount) as total FROM ".MAIN_DB_PREFIX."paiement_facture WHERE fk_facture = ".((int) $invoiceId));
-		if ($resPaid) {
-			$o = $db->fetch_object($resPaid);
-			$paidTotal = $o && $o->total !== null ? (float) $o->total : 0.0;
-			$db->free($resPaid);
-		}
-		$invoicePaid = false;
-		if ($paidTotal >= (float) $facture->total_ttc - 0.005 && $facture->statut == 1) {
-			if ($facture->set_paid($user) < 0) {
-				$db->rollback();
-				$result['error'] = $langs->trans("BankSyncErrorSetPaidFailed").': '.$facture->error;
-				return $result;
-			}
-			$invoicePaid = true;
-		}
-	} else {
-		require_once DOL_DOCUMENT_ROOT.'/fourn/class/paiementfourn.class.php';
-		require_once DOL_DOCUMENT_ROOT.'/fourn/class/fournisseur.facture.class.php';
-
-		$facture = new FactureFournisseur($db);
-		if ($facture->fetch($invoiceId) <= 0) {
-			$db->rollback();
-			$result['error'] = $langs->trans("BankSyncErrorInvoiceNotFound");
-			return $result;
-		}
-		$amount = abs((float) $line->amount);
-
-		$paiement = new PaiementFourn($db);
-		$paiement->datepaye = $db->jdate($line->date_op);
-		$paiement->amounts = array($invoiceId => $amount);
-		$paiement->num_payment = '';
-		$paiement->paiementcode = $paymentMode;
-		$paiement->paiementid = (int) dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'code', 'id', 1);
-		$paiement->note = '[BankSync] '.dol_trunc($line->counterparty_name.' '.$line->description, 80);
-
-		$paymentId = $paiement->create($user, 0);
-		if ($paymentId < 0) {
-			$db->rollback();
-			$result['error'] = $langs->trans("BankSyncErrorPaymentFailed").': '.$paiement->error;
-			return $result;
-		}
-		$bankRes = $paiement->addPaymentToBank($user, 'payment_supplier', 'BankSync '.$facture->ref, $accountId, '', '');
-		if ($bankRes < 0) {
-			$db->rollback();
-			$result['error'] = $langs->trans("BankSyncErrorBankLinkFailed").': '.$paiement->error;
-			return $result;
-		}
-
-		$paidTotal = 0.0;
-		$resPaid = $db->query("SELECT SUM(amount) as total FROM ".MAIN_DB_PREFIX."paiementfourn_facturefourn WHERE fk_facturefourn = ".((int) $invoiceId));
-		if ($resPaid) {
-			$o = $db->fetch_object($resPaid);
-			$paidTotal = $o && $o->total !== null ? (float) $o->total : 0.0;
-			$db->free($resPaid);
-		}
-		$invoicePaid = false;
-		if ($paidTotal >= (float) $facture->total_ttc - 0.005 && $facture->statut == 1) {
-			if ($facture->set_paid($user) < 0) {
-				$db->rollback();
-				$result['error'] = $langs->trans("BankSyncErrorSetPaidFailed").': '.$facture->error;
-				return $result;
-			}
-			$invoicePaid = true;
-		}
-	}
-
-	// Record the match on the bank line.
-	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_line SET status = 'verified', match_type = 'invoice', match_id = ".((int) $invoiceId).", match_label = 'payment_".((int) $paymentId)."'";
-	$sql .= " WHERE rowid = ".((int) $line->rowid);
-	$db->query($sql);
-
-	$db->commit();
-
-	// PaiementFourn::create() does not set ->ref, fall back to the payment id.
-	$result['ok'] = true;
-	$result['paymentId'] = (int) $paymentId;
-	$result['paymentRef'] = !empty($paiement->ref) ? $paiement->ref : (string) $paymentId;
-	$result['invoiceRef'] = $facture->ref;
-	$result['paid'] = $invoicePaid;
-	$result['amount'] = $amount;
-	return $result;
-}
 
 
 /**
@@ -888,6 +777,8 @@ function banksyncLoadDocInfo($db, $lines)
 					'note' => (string) $obj->note_private,
 					'url' => dol_buildpath('/compta/facture/card.php', 1).'?id='.$obj->rowid,
 				'account' => '',
+				'invrefs' => (string) $obj->ref,
+				'invlinks' => array(array('url' => dol_buildpath('/compta/facture/card.php', 1).'?id='.$obj->rowid, 'label' => (string) $obj->ref)),
 				'links' => array(),
 			);
 			}
@@ -909,6 +800,8 @@ function banksyncLoadDocInfo($db, $lines)
 					'note' => (string) $obj->note_private,
 					'url' => dol_buildpath('/fourn/facture/card.php', 1).'?id='.$obj->rowid,
 				'account' => '',
+				'invrefs' => (string) $obj->ref,
+				'invlinks' => array(array('url' => dol_buildpath('/fourn/facture/card.php', 1).'?id='.$obj->rowid, 'label' => (string) $obj->ref)),
 				'links' => array(),
 			);
 			}
@@ -940,8 +833,27 @@ function banksyncLoadDocInfo($db, $lines)
 					'note' => $note,
 					'url' => dol_buildpath('/compta/paiement/card.php', 1).'?id='.$obj->rowid,
 					'account' => '',
+					'invrefs' => (string) $obj->invrefs,
+					'invlinks' => array(),
 					'links' => array(),
 				);
+			}
+			$db->free($resql);
+		}
+		// Invoice links: ref per paid invoice, clickable in the Match column.
+		$sql = "SELECT pf.fk_paiement, f.rowid as fid, f.ref";
+		$sql .= " FROM ".MAIN_DB_PREFIX."paiement_facture as pf";
+		$sql .= " JOIN ".MAIN_DB_PREFIX."facture as f ON f.rowid = pf.fk_facture";
+		$sql .= " WHERE pf.fk_paiement IN (".implode(',', array_map('intval', array_unique($ids['payment']))).")";
+		$resql = $db->query($sql);
+		if ($resql) {
+			while ($obj = $db->fetch_object($resql)) {
+				if (isset($docInfo['payment_'.$obj->fk_paiement])) {
+					$docInfo['payment_'.$obj->fk_paiement]['invlinks'][] = array(
+						'url' => dol_buildpath('/compta/facture/card.php', 1).'?id='.$obj->fid,
+						'label' => (string) $obj->ref,
+					);
+				}
 			}
 			$db->free($resql);
 		}
@@ -971,8 +883,27 @@ function banksyncLoadDocInfo($db, $lines)
 					'note' => $note,
 					'url' => dol_buildpath('/fourn/paiement/card.php', 1).'?id='.$obj->rowid,
 					'account' => '',
+					'invrefs' => (string) $obj->invrefs,
+					'invlinks' => array(),
 					'links' => array(),
 				);
+			}
+			$db->free($resql);
+		}
+		// Supplier invoice links: ref per paid invoice, clickable in the Match column.
+		$sql = "SELECT pf.fk_paiementfourn, f.rowid as fid, f.ref";
+		$sql .= " FROM ".MAIN_DB_PREFIX."paiementfourn_facturefourn as pf";
+		$sql .= " JOIN ".MAIN_DB_PREFIX."facture_fourn as f ON f.rowid = pf.fk_facturefourn";
+		$sql .= " WHERE pf.fk_paiementfourn IN (".implode(',', array_map('intval', array_unique($ids['payment_supplier']))).")";
+		$resql = $db->query($sql);
+		if ($resql) {
+			while ($obj = $db->fetch_object($resql)) {
+				if (isset($docInfo['payment_supplier_'.$obj->fk_paiementfourn])) {
+					$docInfo['payment_supplier_'.$obj->fk_paiementfourn]['invlinks'][] = array(
+						'url' => dol_buildpath('/fourn/facture/card.php', 1).'?id='.$obj->fid,
+						'label' => (string) $obj->ref,
+					);
+				}
 			}
 			$db->free($resql);
 		}
@@ -1002,9 +933,11 @@ function banksyncLoadDocInfo($db, $lines)
 			$db->free($resql);
 		}
 		// The links stored on the bank line (payment, thirdparty, ...) show the real source.
-		$sql = "SELECT bu.fk_bank, bu.url, bu.label, bu.type";
+		$sql = "SELECT bu.fk_bank, bu.url_id, bu.url, bu.label, bu.type";
 		$sql .= " FROM ".MAIN_DB_PREFIX."bank_url as bu";
 		$sql .= " WHERE bu.fk_bank IN (".$bankIds.")";
+		$payMap = array(); // payment id => bank line id
+		$paySupMap = array();
 		$resql = $db->query($sql);
 		if ($resql) {
 			while ($obj = $db->fetch_object($resql)) {
@@ -1013,8 +946,76 @@ function banksyncLoadDocInfo($db, $lines)
 					'label' => banksyncTranslateLabel($obj->label),
 					'type' => (string) $obj->type,
 				);
+				if ((int) $obj->url_id > 0) {
+					if ($obj->type == 'payment_supplier') {
+						$paySupMap[(int) $obj->url_id] = (int) $obj->fk_bank;
+					} elseif ($obj->type == 'payment') {
+						$payMap[(int) $obj->url_id] = (int) $obj->fk_bank;
+					}
+				}
 			}
 			$db->free($resql);
+		}
+		// Behind every payment link there are the invoice number(s) and the
+		// third party: show them in the Match column, not just "#rowid".
+		if (!empty($payMap)) {
+			$sql = "SELECT p.rowid as pid, f.rowid as fid, f.ref, s.nom";
+			$sql .= " FROM ".MAIN_DB_PREFIX."paiement as p";
+			$sql .= " JOIN ".MAIN_DB_PREFIX."paiement_facture as pf ON pf.fk_paiement = p.rowid";
+			$sql .= " JOIN ".MAIN_DB_PREFIX."facture as f ON f.rowid = pf.fk_facture";
+			$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."societe as s ON s.rowid = f.fk_soc";
+			$sql .= " WHERE p.rowid IN (".implode(',', array_map('intval', array_keys($payMap))).")";
+			$resql = $db->query($sql);
+			if ($resql) {
+				while ($obj = $db->fetch_object($resql)) {
+					$key = 'bank_'.(isset($payMap[$obj->pid]) ? $payMap[$obj->pid] : 0);
+					if (!isset($docInfo[$key])) {
+						continue;
+					}
+					$docInfo[$key]['invrefs'] = trim((isset($docInfo[$key]['invrefs']) && $docInfo[$key]['invrefs'] != '' ? $docInfo[$key]['invrefs'].', ' : '').(string) $obj->ref);
+					$docInfo[$key]['invlinks'][] = array(
+						'url' => dol_buildpath('/compta/facture/card.php', 1).'?id='.((int) $obj->fid),
+						'label' => (string) $obj->ref,
+					);
+					if ((string) $obj->nom != '' && (!isset($docInfo[$key]['name']) || $docInfo[$key]['name'] == '' || $docInfo[$key]['name'] == $docInfo[$key]['account'])) {
+						$docInfo[$key]['name'] = (string) $obj->nom;
+					}
+				}
+				$db->free($resql);
+			}
+		}
+		if (!empty($paySupMap)) {
+			$sql = "SELECT p.rowid as pid, f.rowid as fid, f.ref, s.nom";
+			$sql .= " FROM ".MAIN_DB_PREFIX."paiementfourn as p";
+			$sql .= " JOIN ".MAIN_DB_PREFIX."paiementfourn_facturefourn as pf ON pf.fk_paiementfourn = p.rowid";
+			$sql .= " JOIN ".MAIN_DB_PREFIX."facture_fourn as f ON f.rowid = pf.fk_facturefourn";
+			$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."societe as s ON s.rowid = f.fk_soc";
+			$sql .= " WHERE p.rowid IN (".implode(',', array_map('intval', array_keys($paySupMap))).")";
+			$resql = $db->query($sql);
+			if ($resql) {
+				while ($obj = $db->fetch_object($resql)) {
+					$key = 'bank_'.(isset($paySupMap[$obj->pid]) ? $paySupMap[$obj->pid] : 0);
+					if (!isset($docInfo[$key])) {
+						continue;
+					}
+					$docInfo[$key]['invrefs'] = trim((isset($docInfo[$key]['invrefs']) && $docInfo[$key]['invrefs'] != '' ? $docInfo[$key]['invrefs'].', ' : '').(string) $obj->ref);
+					$docInfo[$key]['invlinks'][] = array(
+						'url' => dol_buildpath('/fourn/facture/card.php', 1).'?id='.((int) $obj->fid),
+						'label' => (string) $obj->ref,
+					);
+					if ((string) $obj->nom != '' && (!isset($docInfo[$key]['name']) || $docInfo[$key]['name'] == '' || $docInfo[$key]['name'] == $docInfo[$key]['account'])) {
+						$docInfo[$key]['name'] = (string) $obj->nom;
+					}
+				}
+				$db->free($resql);
+			}
+		}
+		// Initialize the new keys on bank docs without a payment link too.
+		foreach ($docInfo as $key => $d) {
+			if (strpos($key, 'bank_') === 0) {
+				if (!isset($docInfo[$key]['invrefs'])) $docInfo[$key]['invrefs'] = '';
+				if (!isset($docInfo[$key]['invlinks'])) $docInfo[$key]['invlinks'] = array();
+			}
 		}
 	}
 
