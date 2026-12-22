@@ -469,14 +469,20 @@ class BankSyncParser
 			$row = $lines[$i];
 			$used = $i;
 			$cols = null;
-			if ($last > $i && substr_count($row, '"') % 2 == 1) {
-				// Open quote: first try up to the row that closes it
+			// A text with line breaks stands between quotes: join the physical
+			// lines while the quotes of the row are unbalanced. This is tried
+			// FIRST, independent of the movement starts: a continuation line
+			// like "12/12/26 20:39" itself looks like a date and would else
+			// stop the join too early. The joined row is only accepted when it
+			// reads as one complete movement, so a stray quote can never
+			// swallow the next movement.
+			if (substr_count($row, '"') % 2 == 1) {
 				$joined = $row;
-				for ($j = $i + 1; $j <= $last; $j++) {
-					$joined .= ' '.$lines[$j];
+				for ($j = $i + 1; $j < $nbLines && $j - $i <= 200; $j++) {
+					$joined .= "\n".$lines[$j];
 					if (substr_count($joined, '"') % 2 == 0) {
-						$try = $this->splitRow($joined);
-						if (count($try) == $expected && $this->isReadable($try, $mapping)) {
+						$try = $this->readRow($joined, $mapping, $expected);
+						if ($try !== null && count($try) == $expected) {
 							$cols = $try;
 							$row = $joined;
 							$used = $j;
