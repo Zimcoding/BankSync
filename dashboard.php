@@ -556,7 +556,6 @@ function banksyncTranslateLabel($label)
  * @param int    $importId Import id
  * @return void
  */
-if (!function_exists('banksyncRefreshImportCounters')) {
 function banksyncRefreshImportCounters($db, $importId)
 {
 	$counts = array('verified' => 0, 'suggested' => 0, 'discrepancy' => 0, 'transfer' => 0, 'ignored' => 0);
@@ -572,7 +571,6 @@ function banksyncRefreshImportCounters($db, $importId)
 	$sql = "UPDATE ".MAIN_DB_PREFIX."banksync_import SET nb_verified = ".((int) $counts['verified']).", nb_suggested = ".((int) $counts['suggested']).", nb_discrepancy = ".((int) $counts['discrepancy']).", nb_transfer = ".((int) $counts['transfer']).", nb_ignored = ".((int) $counts['ignored']);
 	$sql .= " WHERE rowid = ".((int) $importId);
 	$db->query($sql);
-}
 }
 
 
@@ -592,7 +590,6 @@ function banksyncRefreshImportCounters($db, $importId)
  * @param string    $paymentMode Payment mode code (c_paiement.code, e.g. VIR)
  * @return array ok, paymentId, paymentRef, invoiceRef, paid, amount, error
  */
-if (!function_exists('banksyncCreatePayment')) {
 function banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoiceId, $line, $accountId, $paymentMode)
 {
 	$result = array('ok' => false, 'paymentId' => 0, 'paymentRef' => '', 'invoiceRef' => '', 'paid' => false, 'amount' => 0.0, 'error' => '');
@@ -715,7 +712,6 @@ function banksyncCreatePayment($db, $conf, $user, $langs, $invoiceType, $invoice
 	$result['paid'] = $invoicePaid;
 	$result['amount'] = $amount;
 	return $result;
-}
 }
 
 

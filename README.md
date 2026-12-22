@@ -162,6 +162,12 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
      from the statement (orphans). Cash payments are excluded: they never
      touch a bank account, so they are neither orphans of a statement nor
      match candidates for bank lines.
+   - All dashboard tabs, action handlers (verify, update payment, link
+     payment, ignore, re-analyze) and the column chooser work again: the
+     white pages reported on 2.11.4 were caused by helper functions that
+     were only declared conditionally (`function_exists` guards) *after*
+     their first call, so PHP hit a fatal "Call to undefined function" on
+     every dashboard load. The declarations are unconditional again.
 
 ## Structure
 
