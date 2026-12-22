@@ -60,7 +60,9 @@ meant to live at `htdocs/custom/banksync` inside a Dolibarr installation.
    period, opening balance, ...) are detected and skipped automatically —
    the header is the line that best matches known column labels. Footer
    lines (closing balance, totals) without a valid date + amount are
-   ignored.
+   ignored. **Multiline fields** (a message/communication that continues on
+   the next physical CSV line, inside quotes) are joined back into one
+   movement, line breaks preserved.
 2. **Analyze**: every line is classified automatically:
    - `Verified` — matches an existing bank movement, payment or invoice
    - `Suggested` — probable match, needs confirmation
